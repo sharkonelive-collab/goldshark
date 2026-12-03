@@ -2790,6 +2790,7 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
         <select class="field" id="cpFrom" aria-label="เลือกยูสที่จะคัดลอกค่า"></select>
         <button type="button" class="btn small" id="cpBtn">คัดลอกค่า</button>
         <button type="button" class="btn small" id="setDl">โหลดไฟล์ .set</button>
+        <button type="button" class="btn small" id="setAsDef">ตั้งเป็นค่าเริ่มต้นพอร์ต</button>
       </div>
       <small class="muted">คัดลอก: ค่าจากยูสที่เลือกจะลงในช่องด้านล่าง ตรวจแล้วกด "บันทึก" · ไฟล์ .set: ใช้กับ EA ตัว Dev ใน Strategy Tester (SG GM → GoldShark_Dev_USD · SG KM → GoldShark_KM_Dev_USD)</small>
     </div>
@@ -5524,7 +5525,25 @@ function buildSetFile(lic, vals, ea) {
   if (skip.length) { L.push(";", "; ค่าที่ EA ตัว Dev ไม่มีช่องให้ (ไม่ได้ใส่ในไฟล์):"); skip.forEach(k => L.push(`; ${k}=${setVal(vals[k])}`)); }
   return L.join("\r\n") + "\r\n";
 }
+$("setAsDef").addEventListener("click", async () => {
+  if (!admLic || !admForm.draft) return;
+  const port = admLic.port === "usd" ? "usd" : admLic.port === "cent" ? "cent" : "";
+  if (!port) { toast("ยูสนี้ยังไม่รู้ว่าเป็นพอร์ต USD หรือ Cent (ยังไม่เคยเชื่อม MT5)"); return; }
+  const P = port === "usd" ? "USD" : "Cent";
+  const n = lics.filter(l => (l.port === "usd" ? "usd" : "cent") === port).length;
+  if (!confirm(`ตั้งค่าในฟอร์มนี้ (${admLic.name || admLic.code}) เป็นค่าเริ่มต้นของพอร์ต ${P}?\n\n` +
+    `• ใช้กับสมาชิกใหม่ (และยูสที่ยังไม่เคยเชื่อม MT5)\n• ยูสพอร์ต ${P} ที่มีอยู่แล้ว (${n} พอร์ต) ใช้ค่าเดิมต่อ ไม่เปลี่ยน`)) return;
+  const vals = {};
+  Object.keys(CFG_DEF).forEach(k => { if (k in admForm.draft) vals[k] = admForm.draft[k]; });
+  $("setAsDef").disabled = true;
+  const r = await api("admin_config_set", { pass: session.pass, config: { port: { [port]: vals } }, keepExisting: true });
+  $("setAsDef").disabled = false;
+  if (!r.ok) { toast(r.error); return; }
+  toast(`ตั้งเป็นค่าเริ่มต้นพอร์ต ${P} แล้ว · ยูสเดิม ${r.kept || 0} พอร์ตใช้ค่าเดิมต่อ`);
+  reloadAdmin();
+});
 function renderCopyFrom() {
+  $("setAsDef").hidden = document.body.dataset.admRole && document.body.dataset.admRole !== "owner";
   const me = editCode, myEa = $("mEa").value;
   const rows = lics.filter(l => l.code !== me && l.settings).sort((a, b) => (eaKindOf(a) === myEa ? 0 : 1) - (eaKindOf(b) === myEa ? 0 : 1) || String(a.name || "").localeCompare(String(b.name || ""), "th"));
   $("cpFrom").innerHTML = `<option value="">— เลือกยูสที่จะคัดลอกค่า —</option>` + rows.map(l => `<option value="${esc(l.code)}">${esc((l.name || "ไม่มีชื่อ") + " · " + l.code + " · " + (eaKindOf(l) === "km" ? "SG KM" : "SG GM") + (l.port ? " · " + (l.port === "usd" ? "USD" : "Cent") : ""))}</option>`).join("");
