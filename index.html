@@ -697,6 +697,10 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;op
 #cfgCard.km #cfgForm .cfg-group:not([data-g^="km"]):not([data-g="guard"]):not([data-g="news"]):not([data-g="time"]):not([data-g="brk"]){display:none}
 #cfgCard:not(.km) #cfgForm .cfg-group[data-g^="km"]{display:none}
 #liveChart{position:relative}
+.cfg-tools{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line, rgba(255,255,255,.08));border-radius:12px}
+.cfg-tools-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cfg-tools-row select{flex:1 1 240px;min-width:0}
+.cfg-tools small{font-size:12px;line-height:1.5}
 #liveZones{position:absolute;left:0;top:0;bottom:0;pointer-events:none;z-index:2;overflow:hidden}
 #liveZones .lz{position:absolute;left:0;right:0;border-top:1px dashed;border-bottom:1px dashed}
 #liveZones .lz.b{background:rgba(47,191,138,.13);border-color:rgba(47,191,138,.75)}
@@ -2781,6 +2785,14 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
       <div><b>บัญชีนี้ใช้โบรกราคาทองทศนิยม 3 ตำแหน่ง</b><div class="muted" id="digBoxText" style="font-size:13px"></div></div>
       <button type="button" class="btn small" id="dlgDigits">ตั้งค่าเสร็จแล้ว · ซ่อนการแจ้งเตือนลูกค้า</button>
     </div>
+    <div class="cfg-tools">
+      <div class="cfg-tools-row">
+        <select class="field" id="cpFrom" aria-label="เลือกยูสที่จะคัดลอกค่า"></select>
+        <button type="button" class="btn small" id="cpBtn">คัดลอกค่า</button>
+        <button type="button" class="btn small" id="setDl">โหลดไฟล์ .set</button>
+      </div>
+      <small class="muted">คัดลอก: ค่าจากยูสที่เลือกจะลงในช่องด้านล่าง ตรวจแล้วกด "บันทึก" · ไฟล์ .set: ใช้กับ EA ตัว Dev ใน Strategy Tester (SG GM → GoldShark_Dev_USD · SG KM → GoldShark_KM_Dev_USD)</small>
+    </div>
     <div id="admCfg"></div>
     <div class="danger-zone">
       <button type="button" class="btn small" id="dlgLink">ผูกกับสมาชิก</button>
@@ -4467,7 +4479,23 @@ function makeCfgForm(root, groups, getSaved, onChange, open) {
     try { const cu = riskLot(draft).cur; if (cu) root.querySelectorAll(".fu.mon").forEach(e => { e.textContent = cu; }); } catch (e) {}   // หน่วยเงินตามพอร์ตที่เลือก
     status();
   }
-  return { fill, changed, get draft() { return draft; } };
+  // ใส่ค่าชุดใหม่ลงฟอร์ม (เช่น คัดลอกจากยูสอื่น) · นับเป็นการแก้ที่ยังไม่บันทึก
+  function load(vals) {
+    if (!draft || !vals) return 0;
+    let n = 0;
+    Object.keys(types).forEach(k => {
+      if (!(k in vals) || vals[k] === undefined || vals[k] === null || String(vals[k]) === String(draft[k])) return;
+      draft[k] = types[k] === "bool" ? !!vals[k] : types[k] === "time" ? String(vals[k]) : Number(vals[k]);
+      dirty.add(k); n++;
+      root.querySelectorAll(`[data-k="${k}"]`).forEach(el => {
+        if (el.type === "checkbox") el.checked = !!draft[k];
+        else el.value = (el.step === "0.1" && isFinite(draft[k])) ? Number(draft[k]).toFixed(1) : draft[k];
+      });
+    });
+    brkRows(true); status();
+    return n;
+  }
+  return { fill, changed, load, get draft() { return draft; } };
 }
 
 /* หน้าสมาชิก: แค่กรองข่าวกับเวลาเทรด */
@@ -5426,7 +5454,7 @@ function updSaveLabel() {
   $("setSave").textContent = n ? `บันทึก (${n})` : "บันทึก";
 }
 ["mName", "mNote"].forEach(id => $(id).addEventListener("input", updSaveLabel));
-$("mEa").addEventListener("change", () => { $("admCfg").classList.toggle("km", $("mEa").value === "km"); updSaveLabel(); });
+$("mEa").addEventListener("change", () => { $("admCfg").classList.toggle("km", $("mEa").value === "km"); updSaveLabel(); renderCopyFrom(); });
 $("mPlan").addEventListener("change", () => { delete $("mExp").dataset.manual; memSync(); });
 $("mExt").addEventListener("change", () => { delete $("mExp").dataset.manual; memSync(); });
 $("mExp").addEventListener("input", () => { $("mExp").dataset.manual = "1"; memSync(); });
@@ -5439,6 +5467,7 @@ function openSettings(code) {
   renderDigBox();
   admForm.fill(true);
   memFill();
+  renderCopyFrom();
   $("setDlg").showModal();
 }
 function renderDigBox() {
@@ -5458,6 +5487,65 @@ $("dlgDigits").addEventListener("click", async () => {
   if (!r.ok) { toast(r.error); return; }
   admLic.digitsOk = want; renderDigBox(); renderLics();
   toast(want ? "ยืนยันแล้ว การแจ้งเตือนของลูกค้าจะหายไปในรอบรีเฟรชถัดไป" : "ยกเลิกแล้ว ลูกค้าจะเห็นการแจ้งเตือนอีกครั้ง");
+});
+
+/* ===== คัดลอกค่าระหว่างยูส + โหลดไฟล์ .set (หน้าแอดมิน) ===== */
+// ชื่อช่อง Inputs ของ GoldShark_Dev_USD (SG GM) ตามคีย์ค่าตั้งบนเว็บ
+const SET_GM = {"startLot": "InpStartLot", "autoLotOn": "InpAutoLot", "lotPerBal": "InpLotPerBal", "dailyOn": "InpDailyOn", "dailyPct": "InpDailyPct", "dailyAmt": "InpDailyAmt", "gridDist": "InpGridDist", "lotMult": "InpLotMult", "repeatLot": "InpRepeatLot", "grid2Same": "InpGrid2Same", "maxOrders": "InpMaxOrders", "orderGap": "InpOrderGapSec", "closeGapOn": "InpCloseGapOn", "closeGapSec": "InpCloseGapSec", "basketTP": "InpBasketTP", "beOffset": "InpBasketBEOffset", "firstTP": "InpFirstTP", "cutLossOn": "InpEnableCutLoss", "cutLoss": "InpCutLoss", "cutPctOn": "InpCutPctOn", "cutPct": "InpCutPct", "hedgeOn": "InpHedgeOn", "hedgePct": "InpHedgePct", "hedgeExitPct": "InpHedgeExitPct", "recOn": "InpRecOn", "hedgePair": "InpHedgePair", "recTrend": "InpRecTrend", "recLotMult": "InpRecLotMult", "brakeOn": "InpBrakeOn", "brakeAmt": "InpBrakeAmt", "brakePct": "InpBrakePct", "brakeGap": "InpBrakeGap", "snipeOn": "InpSnipeOn", "snipeAmt": "InpSnipeAmt", "snipePct": "InpSnipePct", "snipeTarget": "InpSnipeTarget", "snipeMaxLot": "InpSnipeMaxLot", "slOn": "InpEnableSL", "slPoints": "InpSLPoints", "ddStopOn": "InpDDStopOn", "ddStopPct": "InpDDStopPct", "ddPauseMin": "InpDDPauseMin", "minMarginLv": "InpMinMarginLv", "followOn": "InpEnableFollow", "followMax": "InpFollowMax", "balloonOn": "InpEnableBalloon", "balloonLot": "InpBalloonInitialLot", "balloonDist": "InpBalloonDist", "balloonMult": "InpBalloonMult", "newsOn": "InpEnableNews", "newsBefore": "InpNewsBefore", "newsAfter": "InpNewsAfter", "spikeOn": "InpSpikeOn", "spikePts": "InpSpikePts", "spikeWin": "InpSpikeWin", "spikePause": "InpSpikePause", "timeOn": "InpEnableTime", "brk1On": "InpBrk1On", "brk1Start": "InpBrk1Start", "brk1End": "InpBrk1End", "brk2On": "InpBrk2On", "brk2Start": "InpBrk2Start", "brk2End": "InpBrk2End", "entryMode": "InpEntryMode", "stopBuf": "InpStopBuffer", "oneSide": "InpOneSide", "signalTF": "InpSignalTF", "emaFast": "InpEmaFast", "emaSlow": "InpEmaSlow", "useMACD": "InpUseMACD", "zoneBars": "InpZoneBars", "htfOn": "InpUseHTF", "htfTF": "InpHTF", "htfFast": "InpHTFFast", "htfSlow": "InpHTFSlow", "emaCloseStop": "InpEmaCloseStop", "emaMinATR": "InpEmaMinDistATR", "emaMinPts": "InpEmaMinDistPts", "atrPeriod": "InpATRPeriod", "midOn": "InpUseMidTF", "midTF": "InpMidTF", "midFast": "InpMidFast", "midSlow": "InpMidSlow", "momOn": "InpUseMomentum", "momMinATR": "InpMomMinATR", "momSlowRatio": "InpMomSlowRatio", "pfOn": "InpPendFilters", "rsiOn": "InpUseRSI", "rsiTF": "InpRSITF", "rsiPeriod": "InpRSIPeriod", "rsiLookback": "InpRSILookback", "rsiOB": "InpRSIOB", "rsiOS": "InpRSIOS", "volOn": "InpUseVolume", "volTF": "InpVolTF", "volLookback": "InpVolLookback", "volMult": "InpVolMult", "ema200On": "InpUseEMA200", "ema200TF": "InpEMA200TF", "ema200Period": "InpEMA200Period", "emaDistOn": "InpUseEMADist", "emaDistTF": "InpEMADistTF", "emaDistPeriod": "InpEMADistPeriod", "emaDistPts": "InpEMADistPts", "notifyOn": "InpEnableNotify", "logBlocks": "InpLogBlocks"};
+// ชื่อช่อง Inputs ของ GoldShark_KM_Dev_USD (SG KM)
+const SET_KM = { kmZoneTF: "P_ZoneTF", kmLookback: "P_Lookback", kmPivotLen: "P_PivotLen", kmClusterPts: "P_ClusterPts", kmMinZonePts: "P_MinZonePts",
+  kmMaxZonePts: "P_MaxZonePts", kmMinTouches: "P_MinTouches", kmAllowBuy: "P_AllowBuy", kmAllowSell: "P_AllowSell", startLot: "P_StartLot",
+  kmEntryTF: "P_EntryTF", kmUseTrend: "P_UseTrend", kmMaxSpread: "P_MaxSpreadPts", kmTrailOn: "P_UseTrail", kmTrailStart: "P_TrailStartPts",
+  kmBELock: "P_BELockPts", kmTrailDist: "P_TrailDistPts", kmTrailStep: "P_TrailStepPts", kmBasketTP: "P_BasketTP", kmRecOn: "P_UseRecovery",
+  kmMaxLevels: "P_MaxLevels", kmRecGap: "P_RecMinGapPts", kmGridFallback: "P_GridFallback", kmGridStep: "P_GridStepPts", kmRecLotMode: "P_RecLotMode",
+  kmRecoverPts: "P_RecoverPts", kmMartMult: "P_MartMult", kmMaxLot: "P_MaxLot", ddStopOn: "P_DDStopOn", ddStopPct: "P_DDStopPct",
+  ddPauseMin: "P_DDPauseMin", minMarginLv: "P_MinMarginLv", timeOn: "P_TimeOn", monStart: "P_MonThuStart", monEnd: "P_MonThuEnd",
+  friStart: "P_FriStart", friEnd: "P_FriEnd", brk1On: "P_Brk1On", brk1Start: "P_Brk1Start", brk1End: "P_Brk1End",
+  brk2On: "P_Brk2On", brk2Start: "P_Brk2Start", brk2End: "P_Brk2End" };
+function setVal(v) { return typeof v === "boolean" ? String(v) : v === undefined || v === null ? "" : String(v); }
+function buildSetFile(lic, vals, ea) {
+  const km = ea === "km", map = km ? SET_KM : SET_GM, ex = km ? "GoldShark_KM_Dev_USD" : "GoldShark_Dev_USD";
+  const now = new Date(), pad = n => String(n).padStart(2, "0");
+  const L = [`; GoldShark · ค่าของ ${lic.code} ${lic.name ? "(" + lic.name + ")" : ""} · ${km ? "SG KM" : "SG GM"}`,
+    `; saved on ${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+    `; ใช้กับ ${ex} ใน Strategy Tester: แท็บ Inputs → คลิกขวา → Load`, ";"];
+  const used = new Set();
+  Object.keys(map).forEach(k => { if (k in vals) { L.push(`${map[k]}=${setVal(vals[k])}`); used.add(k); } });
+  if (!km) {   // วันเทรดของ GM Dev แยกเป็น ชั่วโมง/นาที
+    [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"]].forEach(([d, D]) => {
+      if (!((d + "On") in vals)) return;
+      const hm = t => String(t || "00:00").split(":").map(x => parseInt(x, 10) || 0);
+      const [sh, sm] = hm(vals[d + "Start"]), [eh, em] = hm(vals[d + "End"]);
+      L.push(`Inp${D}En=${setVal(!!vals[d + "On"])}`, `Inp${D}SH=${sh}`, `Inp${D}SM=${sm}`, `Inp${D}EH=${eh}`, `Inp${D}EM=${em}`);
+      ["On", "Start", "End"].forEach(x => used.add(d + x));
+    });
+  } else L.push(`P_ServerGmtHours=2`, `P_Magic=20261128`);
+  const skip = Object.keys(vals).filter(k => !used.has(k) && (km ? /^km/.test(k) : !/^km/.test(k)) && (k in CFG_DEF));
+  if (skip.length) { L.push(";", "; ค่าที่ EA ตัว Dev ไม่มีช่องให้ (ไม่ได้ใส่ในไฟล์):"); skip.forEach(k => L.push(`; ${k}=${setVal(vals[k])}`)); }
+  return L.join("\r\n") + "\r\n";
+}
+function renderCopyFrom() {
+  const me = editCode, myEa = $("mEa").value;
+  const rows = lics.filter(l => l.code !== me && l.settings).sort((a, b) => (eaKindOf(a) === myEa ? 0 : 1) - (eaKindOf(b) === myEa ? 0 : 1) || String(a.name || "").localeCompare(String(b.name || ""), "th"));
+  $("cpFrom").innerHTML = `<option value="">— เลือกยูสที่จะคัดลอกค่า —</option>` + rows.map(l => `<option value="${esc(l.code)}">${esc((l.name || "ไม่มีชื่อ") + " · " + l.code + " · " + (eaKindOf(l) === "km" ? "SG KM" : "SG GM") + (l.port ? " · " + (l.port === "usd" ? "USD" : "Cent") : ""))}</option>`).join("");
+}
+$("cpBtn").addEventListener("click", () => {
+  const src = lics.find(l => l.code === $("cpFrom").value);
+  if (!src) { toast("เลือกยูสที่จะคัดลอกค่าก่อน"); return; }
+  const n = admForm.load(Object.assign({}, CFG_DEF, src.settings || {}));
+  const diffEa = eaKindOf(src) !== $("mEa").value, diffPort = src.port && admLic.port && src.port !== admLic.port;
+  const note = [diffEa ? "ยูสต้นทางใช้ EA คนละตัว" : "", diffPort ? `ต้นทางเป็นพอร์ต ${src.port === "usd" ? "USD" : "Cent"} ตรวจค่าที่เป็นเงินก่อนบันทึก` : ""].filter(Boolean).join(" · ");
+  toast(n ? `คัดลอกค่าจาก ${src.name || src.code} แล้ว ${n} ช่อง · ตรวจแล้วกด "บันทึก"${note ? " (" + note + ")" : ""}` : "ค่าเหมือนกันอยู่แล้ว ไม่มีอะไรเปลี่ยน");
+});
+$("setDl").addEventListener("click", () => {
+  if (!admLic || !admForm.draft) return;
+  const ea = $("mEa").value, txt = buildSetFile(admLic, admForm.draft, ea);
+  const name = `${admLic.code}_${ea === "km" ? "SG_KM" : "SG_GM"}.set`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain;charset=utf-8" }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast(`โหลด ${name} แล้ว${admForm.changed().length ? " (รวมค่าที่ยังไม่บันทึก)" : ""}`);
 });
 $("setDlg").addEventListener("close", async () => {
   if ($("setDlg").returnValue !== "save") return;
