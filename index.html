@@ -2595,8 +2595,8 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
   <div class="ai-warning">ใช้พอร์ตใหม่และบัญชี MT5 ที่ไม่ผูกกับ EA เดิม · ต้องมี Agent V1.17 และเครื่อง MT5 แยก · ยังไม่ส่งคำสั่งเงินจริง</div>
   <form id="aiSetupForm" class="ai-form" autocomplete="off">
     <div class="ai-fields">
-      <label>เลขบัญชี MT5<input type="text" id="aiLogin" inputmode="numeric" autocomplete="off" placeholder="เลขบัญชี" required maxlength="20"></label>
-      <label>เซิร์ฟเวอร์โบรกเกอร์<input type="text" id="aiServer" placeholder="ชื่อ Server ใน MT5" required maxlength="80"></label>
+      <label>เลขบัญชี MT5<input type="text" id="aiLogin" name="username" inputmode="numeric" autocomplete="username" placeholder="เลขบัญชี" required maxlength="20"></label>
+      <label>เซิร์ฟเวอร์โบรกเกอร์<input type="text" id="aiServer" name="gs-broker-server" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="เช่น Exness-MT5Trial14" required maxlength="80"></label>
       <label>สัญลักษณ์<select id="aiSymbolPick" required>
         <option value="">— เลือกสัญลักษณ์ —</option>
         <option value="XAUUSD">XAUUSD</option>
@@ -5292,6 +5292,9 @@ $("aiSetupForm").addEventListener("submit",async e=>{
   if(!c||!d||!d.ok||!d.pubKey||aiMutating)return;
   let key=$("aiKey").value.trim(),password=$("aiPassword").value;
   if(!/^sk-[A-Za-z0-9_-]{12,512}$/.test(key)){ $("aiSetupMessage").textContent="รูปแบบ OpenAI API key ไม่ถูกต้อง";return;}
+  // กันเบราว์เซอร์เติมเลขบัญชีลงช่องเซิร์ฟเวอร์เอง: ชื่อเซิร์ฟเวอร์ต้องมีตัวอักษร และต้องไม่ใช่เลขบัญชี
+  const srv=$("aiServer").value.trim();
+  if(!/[A-Za-z]/.test(srv)||srv===$("aiLogin").value.trim()){$("aiSetupMessage").textContent="ช่องเซิร์ฟเวอร์ต้องเป็นชื่อ Server ใน MT5 เช่น Exness-MT5Trial14 (ตอนนี้เป็นตัวเลข/เลขบัญชี)";$("aiServer").focus();return;}
   const risk=Number($("aiRiskIn").value),daily=Number($("aiDailyIn").value);
   if(!(risk>0&&risk<=2&&daily>=risk&&daily<=5)){$("aiSetupMessage").textContent="ตรวจสอบเพดานความเสี่ยง";return;}
   if(!$("aiConsent").checked)return;
