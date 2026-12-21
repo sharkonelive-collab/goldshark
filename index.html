@@ -2239,21 +2239,7 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
   #dayChips .chip{padding:8px 0!important;text-align:center;font-size:13px}
 }
 
-/* GoldShark: smooth scrolling — same layout, static surfaces, fewer compositing layers. */
-body[data-view="dashView"]::before{inset:0;animation:none!important;transform:none!important}
-body[data-view="dashView"]{--lg-bg:rgba(18,26,44,.92);--lg-bg2:rgba(22,32,54,.94);--lg-blur:none}
-#dashView *,body[data-view="dashView"] .bar,body[data-view="dashView"] .bar *,body[data-view="dashView"] .rail,
-body[data-view="dashView"] .lang-menu,body[data-view="dashView"] .inst-bar{
-  -webkit-backdrop-filter:none!important;backdrop-filter:none!important
-}
-body[data-view="dashView"] .bar{background:#0b111e!important}
-body[data-view="dashView"] .rail{background:#131c2b!important}
-#dashView .card,#dashView .kpi,#secOverview .ov-big,#secOverview .ov-metrics .tile,#secOverview>.ov-conn,
-#dashView .bk,#dashView .ptab,#dashView .prow:not(.head):not(.total),#dashView details.setup{
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 3px 10px rgba(0,0,0,.18)!important
-}
-#dashView .card::after,#dashView .kpi::after,#secOverview .ov-big::after,#secOverview .ov-metrics .tile::after,#dashView .bk::after{display:none!important}
-body[data-view="dashView"] .brand-name span,#dashView .sess-dot,#dashView #dDot.on::after,#dashView .live-badge i,#dashView .px-live i,#dashView .hedge-bar .hb-tag i{animation:none!important}
+/* GoldShark: scroll stability without changing original Liquid Glass effects. */
 #dashView .num,#dashView .pp-px,#dashView .hdr-px{font-variant-numeric:tabular-nums}
 #dashView .port-tabs,#dashView .pp-table,#dashView .bk-tbl-wrap,#dashView .bk-hr-list{overscroll-behavior-x:contain}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
