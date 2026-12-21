@@ -681,15 +681,17 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;op
 .ea-card-n{font-size:12.5px}
 #secEa:not([data-on]){display:none!important}
 #dashView[data-pg="setup"] > #secEa{margin-bottom:16px}
-.ea-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.ea-pick button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:0;cursor:pointer;padding:12px 14px;border-radius:12px;
+.ea-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:10px}
+.ea-pick button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;justify-content:center;min-width:0;min-height:76px;text-align:left;border:0;cursor:pointer;padding:12px 14px;border-radius:12px;
   background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--line);color:var(--text);font:inherit}
+.ea-pick button:hover:not(:disabled):not(.on){box-shadow:inset 0 0 0 1px rgba(233,196,106,.75)}
+.ea-pick button:focus-visible{outline:2px solid #E9C46A;outline-offset:3px}
 .ea-pick button b{font-family:var(--display,inherit);letter-spacing:.08em;font-size:15px}
 .ea-pick button small{color:var(--muted);font-size:12.5px;line-height:1.4}
 .ea-pick button.on{background:rgba(233,196,106,.12);box-shadow:inset 0 0 0 2px #E9C46A}
 .ea-pick button.on b{color:#E9C46A}
 .ea-pick button:disabled{opacity:.6;cursor:wait}
-@media (max-width:560px){.ea-pick{grid-template-columns:1fr}}
+@media (max-width:720px){.ea-pick{grid-template-columns:1fr}}
 .mpill.ea-kind{color:#E9C46A;box-shadow:inset 0 0 0 1px rgba(233,196,106,.45)}
 .km-cfg-note{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:12px;margin-bottom:12px;background:rgba(233,196,106,.08);box-shadow:inset 0 0 0 1px rgba(233,196,106,.35);font-size:14px;line-height:1.55}
 .km-cfg-note b{color:#E9C46A;font-size:15px}
@@ -2580,16 +2582,16 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
   <section class="card ea-card" id="secEa" data-pages="setup">
     <div class="ea-card-h"><span class="hl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg></span>
       <span class="hl-t"><b>เลือก EA</b><small>เลือกระบบเทรดของพอร์ตนี้ · เปลี่ยนได้เมื่อไม่มีไม้เปิดค้าง</small></span></div>
-    <div class="ea-pick" id="eaPick" role="radiogroup" aria-label="เลือก EA ของพอร์ตนี้">
-      <button type="button" data-ea="gm" role="radio"><b>SG GM</b><small>แก้ไม้ตามระยะ · ตั้งค่าได้ครบ</small></button>
-      <button type="button" data-ea="km" role="radio"><b>SG KM</b><small>เข้าไม้ที่โซน Key Level · แก้ไม้ที่โซนถัดไป</small></button>
+    <div class="ea-pick" id="eaPick" role="group" aria-label="เลือก EA หรือเชื่อมต่อ AI Trading">
+      <button type="button" data-ea="gm" aria-pressed="false"><b>SG GM</b><small>แก้ไม้ตามระยะ · ตั้งค่าได้ครบ</small></button>
+      <button type="button" data-ea="km" aria-pressed="false"><b>SG KM</b><small>เข้าไม้ที่โซน Key Level · แก้ไม้ที่โซนถัดไป</small></button>
+      <button type="button" id="aiSetupOpen" aria-controls="secAISetup"><b>AI Trading</b><small>วิเคราะห์กราฟ · เชื่อมต่อระบบแยก</small></button>
     </div>
-    <button type="button" class="btn" id="aiSetupOpen" style="margin-top:10px;width:100%">AI Trading · เชื่อมต่อระบบแยก</button>
     <small class="muted ea-card-n">ปุ่มดาวน์โหลดในกล่องติดตั้ง EA ด้านล่างจะเปลี่ยนตาม EA ที่เลือก</small>
   </section>
 <section class="card ai-page" id="secAISetup" data-pages="setup">
-  <div class="ai-head"><div><h2>ติดตั้ง AI Trading</h2><p>ระบบใหม่ แยกจาก SG GM และ SG KM</p></div><span class="ai-pill" id="aiSetupState">ยังไม่ได้เชื่อมต่อ</span></div>
-  <div class="ai-warning">ใช้พอร์ตใหม่และบัญชี MT5 ที่ไม่ผูกกับ EA เดิม · ต้องมี Agent V1.16 และเครื่อง MT5 แยก · ยังไม่ส่งคำสั่งเงินจริง</div>
+  <div class="ai-head"><div><h2 id="aiSetupTitle" tabindex="-1">ติดตั้ง AI Trading</h2><p>ระบบใหม่ แยกจาก SG GM และ SG KM</p></div><span class="ai-pill" id="aiSetupState">ยังไม่ได้เชื่อมต่อ</span></div>
+  <div class="ai-warning">ใช้พอร์ตใหม่และบัญชี MT5 ที่ไม่ผูกกับ EA เดิม · ต้องมี Agent V1.17 และเครื่อง MT5 แยก · ยังไม่ส่งคำสั่งเงินจริง</div>
   <form id="aiSetupForm" class="ai-form" autocomplete="off">
     <div class="ai-fields">
       <label>เลขบัญชี MT5<input type="text" id="aiLogin" inputmode="numeric" autocomplete="off" placeholder="เลขบัญชี" required maxlength="20"></label>
@@ -5297,7 +5299,14 @@ $("aiAnalyze").addEventListener("click",()=>aiAction("ai_request",{}));
 $("aiRefresh").addEventListener("click",()=>aiLoad(true));
 $("aiGoSetup").addEventListener("click",()=>setPage("setup",{open:"secAISetup"}));
 $("aiOpenPage").addEventListener("click",()=>setPage("ai"));
-$("aiSetupOpen").addEventListener("click",()=>setPage("setup",{open:"secAISetup"}));
+$("aiSetupOpen").addEventListener("click",()=>{
+  if(curPage!=="setup")setPage("setup",{open:"secAISetup"});
+  else {
+    $("aiSetupTitle").focus({preventScroll:true});
+    $("secAISetup").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+    aiLoad();
+  }
+});
 document.querySelectorAll("[data-ai-tab]").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll("[data-ai-tab]").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-selected",String(on));});
   document.querySelectorAll("[data-ai-body]").forEach(x=>x.hidden=x.dataset.aiBody!==b.dataset.aiTab);
@@ -5681,7 +5690,7 @@ $("portTabs").addEventListener("pointerenter", e => {
 function renderEaPick() {
   const L = dashData && dashData.license, k = eaKindOf(L);
   if (L) $("secEa").setAttribute("data-on", ""); else $("secEa").removeAttribute("data-on");
-  document.querySelectorAll("#eaPick button").forEach(b => { b.classList.toggle("on", b.dataset.ea === k); b.setAttribute("aria-pressed", b.dataset.ea === k); });
+  document.querySelectorAll("#eaPick button[data-ea]").forEach(b => { b.classList.toggle("on", b.dataset.ea === k); b.setAttribute("aria-pressed", b.dataset.ea === k); });
   $("cfgCard").classList.toggle("km", k === "km");
   $("kmCfgNote").hidden = k !== "km";
 }
@@ -5690,9 +5699,9 @@ $("eaPick").addEventListener("click", async e => {
   if (!b || !L || b.dataset.ea === eaKindOf(L)) return;
   const to = b.dataset.ea, nm = EA_KIND[to].name, file = eaFile(to, (L.port || "") === "usd");
   if (!confirm(`เปลี่ยน EA ของพอร์ตนี้เป็น ${nm}?\n\n• เปลี่ยนได้เมื่อไม่มีไม้เปิดค้าง (EA ตัวใหม่ไม่ดูแลไม้ของตัวเดิม)\n• รันบนเซิร์ฟเวอร์ของร้าน: เปลี่ยนให้เองภายในไม่กี่นาที\n• รัน EA เอง: ดาวน์โหลด ${file} แล้วลากลงกราฟแทนตัวเดิม (ใช้โค้ดเดิม)`)) return;
-  document.querySelectorAll("#eaPick button").forEach(x => x.disabled = true);
+  document.querySelectorAll("#eaPick button[data-ea]").forEach(x => x.disabled = true);
   const r = await api("user_ea", { token: session.token, code: L.code, ea: to });
-  document.querySelectorAll("#eaPick button").forEach(x => x.disabled = false);
+  document.querySelectorAll("#eaPick button[data-ea]").forEach(x => x.disabled = false);
   if (!r.ok) { toast(r.error || "เปลี่ยน EA ไม่ได้"); return; }
   L.ea = r.ea;
   const p = (dashData.ports || []).find(x => x.code === L.code); if (p) p.ea = r.ea;
