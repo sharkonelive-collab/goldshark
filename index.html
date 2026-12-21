@@ -2264,12 +2264,13 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
 .ai-port-row{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
 .ai-port-sig{display:grid;gap:2px;min-width:130px}.ai-port-sig small{color:var(--muted);font-size:12px}.ai-port-sig strong{font-size:22px;font-weight:600}
 .ai-port-sum{flex:1 1 320px;margin:0;color:var(--muted);font-size:13.5px;line-height:1.6}
-/* พอร์ตที่ใช้ AI Trading: ใช้กราฟเดิมเต็มความกว้าง · ซ่อนส่วนที่เป็นของ EA (ตะกร้า / กราฟพอร์ต / กำไรที่ปิด / แถบค่าตั้ง) */
-#dashView[data-pg="port"] > #secAIPort{order:12;margin-top:16px}
-#dashView[data-pg="port"].aimode > #secLive{grid-column:1 / -1}
-#dashView[data-pg="port"].aimode > #secNews{display:none!important}
-#dashView[data-pg="port"].aimode > #secBasket,#dashView[data-pg="port"].aimode > #secChart,#dashView[data-pg="port"].aimode > #secProfit,#dashView[data-pg="port"].aimode > #setStrip,#dashView[data-pg="port"].aimode > #portSetupNote{display:none!important}
-#dashView.aimode #secLive .seg button[data-ltf="5"]{display:none}
+/* พอร์ตที่ใช้ AI Trading: หน้าเหมือนพอร์ต EA ทุกส่วน · กล่องขวาแสดงออเดอร์และสัญญาณของ AI แทนตะกร้า */
+#secAIPort{display:none!important}
+#dashView.aim15 #secLive .seg button[data-ltf="5"]{display:none}
+#dashView[data-pg="port"].aimode:not(.nolive) > #secBasket > #bkBody{overflow:auto}
+.bk-ai{margin-top:12px;padding-top:12px;border-top:1px solid rgba(140,170,225,.1);display:grid;gap:8px;font-size:13px;color:var(--muted)}
+.bk-ai .sg{display:flex;align-items:baseline;gap:10px}.bk-ai .sg b{font-size:20px;font-weight:600;color:var(--text)}.bk-ai .sg b.buy{color:#49d2aa}.bk-ai .sg b.sell{color:#ff8091}
+.bk-ai p{margin:0;line-height:1.6}.bk-ai .btn{justify-self:start}
 .ptab .ai-x{margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:600;color:#E9C46A;border:1px solid rgba(233,196,106,.45)}
 .ai-pos{display:grid;gap:6px}.ai-pos:empty{display:none}
 .ai-pos-row{display:grid;grid-template-columns:64px 70px 1fr 1fr 1fr 90px;gap:8px;align-items:center;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px;font-variant-numeric:tabular-nums}
@@ -4004,7 +4005,8 @@ const ordTxt = n => n + (n === 1 ? " Order" : " Orders");
 function renderDash() {
   if (aiVisible()) aiLoad();
   if (curPage === "rank") rankFillTargets();
-  $("dashView").classList.toggle("aimode", aiInject());      // พอร์ตนี้ใช้ AI Trading → ป้อนข้อมูล AI เข้าโครงเดิมของหน้า
+  $("dashView").classList.toggle("aimode", aiInject());
+  $("dashView").classList.toggle("aim15", !!(dashData.snapshot && dashData.snapshot.ai && dashData.snapshot.live && dashData.snapshot.live.m15));      // พอร์ตนี้ใช้ AI Trading → ป้อนข้อมูล AI เข้าโครงเดิมของหน้า
   renderDigitNotice();
   renderHost();
   if (dashData.pay && dashData.pay.qrMode === "image") preloadStaticQr();
@@ -5303,7 +5305,8 @@ function aiInject(){
   const bars=ch&&Array.isArray(ch.bars)?ch.bars.filter(b=>Array.isArray(b)&&b.length>=5&&b.every(v=>typeof v==="number")):[];
   if(bars.length>=20){
     const off=Math.round(+ch.toff)||0,last=bars[bars.length-1][4],bid=+ch.bid>0?+ch.bid:last,ask=+ch.ask>0?+ch.ask:bid;   // เวลาโบรก → UTC (กราฟแสดงเป็นเวลาไทยเหมือนพอร์ต EA)
-    S.live={ai:true,bid,ask,digits:dg,bars:bars.map(b=>[b[0]-off,b[1],b[2],b[3],b[4]]),pos,pend:[]};
+    const sh=a=>a.map(b=>[b[0]-off,b[1],b[2],b[3],b[4]]),m5=Array.isArray(ch.m5)?ch.m5.filter(b=>Array.isArray(b)&&b.length>=5&&b.every(v=>typeof v==="number")):[];
+    S.live=m5.length>=50?{ai:true,bid,ask,digits:dg,bars:sh(m5),h1:sh(bars),pos,pend:[]}:{ai:true,m15:true,bid,ask,digits:dg,bars:sh(bars),pos,pend:[]};
     if(+ch.bid>0&&+ch.ask>0)S.spread=Math.round((ask-bid)*Math.pow(10,dg));
   }
   dashData.snapshot=S;return true;
@@ -7320,7 +7323,7 @@ async function renderLive() {
   const note = $("liveNote"); if (!renderLive.note0) renderLive.note0 = note.innerHTML;
   const noteAi = "กราฟจากบัญชี MT5 ที่ AI เทรด · อัปเดตทุกรอบวิเคราะห์ (ประมาณ 30 นาที) ไม่ใช่เรียลไทม์ · เส้นบนกราฟ = ราคาเปิด / SL / TP ของออเดอร์ที่ AI เปิด";
   if (S.ai) { if (note.textContent !== noteAi) note.textContent = noteAi; } else if (note.innerHTML !== renderLive.note0) note.innerHTML = renderLive.note0;
-  const tfE = S.ai ? Math.max(15, liveTF) : liveTF;            // AI ส่งแท่ง M15 → ไม่มี M5
+  const tfE = L.m15 ? Math.max(15, liveTF) : liveTF;           // Agent รุ่นเก่าส่งแค่แท่ง M15 → ไม่มี M5
   document.querySelectorAll("#secLive .seg button").forEach(x => { const on = String(+x.dataset.ltf === tfE); if (x.getAttribute("aria-pressed") !== on) x.setAttribute("aria-pressed", on); });
   if (!canPaintLive()) { pauseLivePaint(); return; }
   try { await loadLWC(); } catch (e) { if (owner === session && code === session.port && canPaintLive()) { empty.hidden = false; empty.textContent = "โหลดกราฟไม่ได้ ลองรีเฟรชอีกครั้ง"; } return; }
@@ -7508,9 +7511,34 @@ function renderBaskets() {
   const S = dashData && dashData.snapshot, body = $("bkBody"); if (!body) return;
   const L = S && S.live, C = Object.assign({}, CFG_DEF, (dashData && dashData.settings) || {});
   $("dashView").classList.toggle("nolive", !(L && L.bars && L.bars.length));
+  const lab = document.querySelector("#secBasket .card-label"), labT = S && S.ai ? "ออเดอร์ของ AI" : "ตะกร้าที่เปิดอยู่";
+  if (lab && lab.textContent !== labT) lab.textContent = labT;
   if (!S) { paintDisplay(body, `<div class="bk-empty">ยังไม่มีข้อมูลจาก EA</div>`); $("bkSum").textContent = ""; return; }
   const dg = (L && L.digits) || S.digits || 2, f = v => (+v).toFixed(dg);
   const pos = (L && L.pos) || [];
+  if (S.ai) {                                                 // พอร์ต AI: ออเดอร์ทีละไม้ (แถบ SL ↔ TP) + สัญญาณและเหตุผลล่าสุด
+    const d = aiData || {}, r = d.result || {}, a = r.analysis, h = [];
+    pos.slice().sort((x, y) => (y.s - x.s) || (y.p - x.p)).forEach(o => {
+      const c = o.s > 0 ? "b" : "s", cur = L ? (o.s > 0 ? +L.bid : +L.ask) : o.p;
+      let mid = "";
+      if (o.sl > 0 && o.tp > 0) {
+        const lo = Math.min(o.sl, o.tp), span = Math.abs(o.tp - o.sl) || 1, pct = v => Math.max(0, Math.min(100, (v - lo) / span * 100)).toFixed(1);
+        const sl = `SL<b>${f(o.sl)}</b>`, tp = `TP<b>${f(o.tp)}</b>`;
+        mid = `<div class="bk-track"><i class="avg" style="left:${pct(o.p)}%" title="ราคาเปิด ${f(o.p)}"></i><i class="now" style="left:${pct(cur)}%" title="ราคาล่าสุด ${f(cur)}"></i></div>
+          <div class="bk-tl"><span>${o.s > 0 ? sl : tp}</span><span class="r">${o.s > 0 ? tp : sl}</span></div>`;
+      }
+      h.push(`<div class="bk ${c}"><div class="bkh"><i class="side-tag ${c}">${o.s > 0 ? "Buy" : "Sell"}</i><span class="meta">${(+o.v).toFixed(2)} lot · เปิด ${f(o.p)}</span><span class="pl ${cls(o.pl)}">${signed(o.pl)}</span></div>${mid}</div>`);
+    });
+    if (!h.length) h.push(`<div class="bk-empty">${d.trade ? "AI ยังไม่มีออเดอร์ที่เปิดอยู่" : "โหมดวิเคราะห์อย่างเดียว · AI ไม่เปิดออเดอร์"}${L ? ` · ราคาล่าสุด <b>${f(L.bid)}</b>` : ""}</div>`);
+    const sg = a ? String(a.signal) : "";
+    h.push(`<div class="bk-ai"><div class="sg"><span>สัญญาณ AI ล่าสุด</span><b class="${sg === "BUY" ? "buy" : sg === "SELL" ? "sell" : ""}">${esc(sg || "–")}</b></div>
+      <p>${esc(a && a.summary ? a.summary : "รอผลวิเคราะห์จาก Agent")}</p>
+      ${d.trade && r.trade ? `<p>${esc(aiTradeText(r.trade))}</p>` : ""}
+      <button class="btn small" type="button" data-goto-ai="1">เปิดหน้า AI Trading</button></div>`);
+    paintDisplay(body, h.join(""));
+    $("bkSum").textContent = pos.length ? `${pos.length} ออเดอร์` : "";
+    return;
+  }
   const html = [];
   let nB = 0;
   [[1, "b", "Buy"], [-1, "s", "Sell"]].forEach(([sd, c, nm]) => {
@@ -7558,7 +7586,7 @@ function renderBaskets() {
   const nOrd = L ? pos.length : (S.buyCount || 0) + (S.sellCount || 0);
   $("bkSum").textContent = nOrd ? `${nB} ตะกร้า · ${nOrd} ไม้` : "";
 }
-$("bkBody").addEventListener("click", e => { if (e.target.closest("[data-goto-cfg]")) setPage("cfg"); });
+$("bkBody").addEventListener("click", e => { if (e.target.closest("[data-goto-cfg]")) setPage("cfg"); else if (e.target.closest("[data-goto-ai]")) setPage("ai"); });
 
 /* ============ ราคาทองมุมซ้ายบน (จาก EA 2.30+ ของพอร์ตที่เปิดอยู่) ============ */
 let hdrLast = null;
