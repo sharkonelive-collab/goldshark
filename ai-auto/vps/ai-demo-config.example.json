@@ -1,0 +1,7 @@
+{
+  "ai_demo": {
+    "enabled": true,
+    "terminal": "C:\\GoldShark_AI_Demo\\terminal64.exe",
+    "tokens_file": "ai_tokens.txt"
+  }
+}

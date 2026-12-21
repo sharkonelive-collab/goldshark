@@ -1396,6 +1396,15 @@ button.rank-entry:focus-visible{outline:2px solid #8cc5ff;outline-offset:3px}
 }
 
 #dashView[data-pg="setup"] > [data-pages]:not([data-pages~="setup"]){display:none!important}
+#dashView[data-pg="ai"] > [data-pages]:not([data-pages~="ai"]){display:none!important}
+.ai-member-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.ai-member-grid .tile{min-width:0}
+.ai-member-state{padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin-top:16px;color:var(--text)}
+#aiTradeEntry{width:100%;margin:10px 0;text-align:left;justify-content:space-between}
+#secMemberAI .host-actions{flex-wrap:wrap}
+#secMemberAI #aiMemberReason{overflow-wrap:anywhere}
+@media(max-width:600px){.ai-member-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-member-grid .tile:last-child{grid-column:1/-1}.rail{gap:1px!important;padding-left:3px!important;padding-right:3px!important}.rail a{min-width:0;font-size:9px!important;white-space:nowrap}}
+
 #dashView[data-pg="setup"] > #secHost{margin-bottom:16px}
 #dashView[data-pg="setup"] > #setupBox{margin-top:0}
 .n-tab,.num{font-variant-numeric:tabular-nums}
@@ -2290,6 +2299,7 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
 <nav class="rail" id="rail" aria-label="เมนูสมาชิก" hidden>
   <a href="#" data-pg="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>All Ports</a>
   <a href="#" data-pg="port"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>EA Ports</a>
+  <a href="#" data-pg="ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M12 2v3M8 11h.01M16 11h.01M9 16h6M2 12h2M20 12h2"/></svg>AI เทรด</a>
   <a href="#" data-pg="profit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20V10"/><path d="M12 20V4"/><path d="M18 20v-7"/></svg>กำไร</a>
   <a href="#" data-pg="rank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v7a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4M12 14v5m-4 2h8"/></svg>Rank</a>
   <a href="#" data-pg="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8l4 3 4-6 4 6 4-3-2 10H6z"/></svg>แพ็กเกจ</a>
@@ -2404,6 +2414,32 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
     <a class="btn small dn-line" href="https://lin.ee/6dAnbt1d" target="_blank" rel="noopener">แจ้งแอดมินทาง LINE</a>
   </div>
   <div class="upd-notice" id="eaUpd" data-pages="port all" hidden></div>
+
+  <section class="card" id="secMemberAI" data-pages="ai">
+    <div class="ea-card-h"><span class="hl-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M12 2v3M8 11h.01M16 11h.01M9 16h6M2 12h2M20 12h2"/></svg></span>
+      <span class="hl-t"><b>GoldShark AI เทรด</b><small>บัญชี Demo เท่านั้น · วิเคราะห์และเก็บสัญญาณ ไม่ส่งคำสั่งเปิดออเดอร์</small></span></div>
+    <div class="ai-member-state" role="status" id="aiMemberState">กำลังตรวจสิทธิ์และสถานะ Agent…</div>
+    <div class="ai-member-grid" id="aiMemberStats">
+      <div class="tile"><small>สัญญาณล่าสุด</small><b id="aiMemberSignal">—</b><small id="aiMemberBar">ยังไม่มีข้อมูล</small></div>
+      <div class="tile"><small>ความแม่นยำทิศทาง M15</small><b id="aiMemberAccuracy">—</b><small id="aiMemberSample">ยังไม่มีผลประเมิน</small></div>
+      <div class="tile"><small>สัญญาณที่บันทึก</small><b id="aiMemberTotal">—</b><small>รวม WAIT</small></div>
+    </div>
+    <p class="pnote" id="aiMemberReason"></p>
+    <form id="aiMemberForm" autocomplete="off" hidden>
+      <h3>เชื่อม MT5 Demo</h3>
+      <p class="pnote">ล็อกอินบัญชี Demo บน MT5 portable ที่แยกจาก EA เดิมบน VPS ก่อน จากนั้นระบุข้อมูลเดียวกันที่นี่ ไม่ต้องส่งรหัสผ่าน MT5 ผ่านเว็บ</p>
+      <div class="hc-grid">
+        <label class="fld"><span>เลขบัญชี Demo</span><input class="field" id="aiMemberLogin" inputmode="numeric" pattern="[1-9][0-9]{3,15}" required></label>
+        <label class="fld"><span>เซิร์ฟเวอร์ MT5</span><input class="field" id="aiMemberServer" maxlength="100" required></label>
+        <label class="fld"><span>สัญลักษณ์ทอง</span><input class="field" id="aiMemberSymbol" value="XAUUSD" maxlength="21" required></label>
+      </div>
+      <label class="consent"><input type="checkbox" id="aiMemberConsent" required> <span>ยืนยันว่าเป็นบัญชี Demo ที่เชื่อมบน VPS แยกจาก SG GM / SG KM</span></label>
+      <div class="host-actions"><button type="submit" class="btn primary" id="aiMemberConnect">เชื่อมและเริ่มวิเคราะห์</button><button type="button" class="btn" id="aiMemberStart" disabled>เริ่มอีกครั้ง</button><button type="button" class="btn" id="aiMemberStop" disabled>หยุด AI</button></div>
+      <p class="pnote" id="aiMemberCommand"></p>
+    </form>
+    <div class="host-actions"><button type="button" class="btn small ghost" id="aiMemberRefresh">รีเฟรชสถานะ</button></div>
+    <p class="pnote">ความแม่นยำวัดจากทิศทางราคาปิดแท่ง M15 ถัดไปของ BUY/SELL เท่านั้น ไม่ใช่ Win Rate ของการเทรดจริง ไม่รวม Spread, SL/TP หรือค่าใช้จ่าย</p>
+  </section>
 
   <section class="card rank-page" id="secRank" data-pages="rank">
     <div class="rank-hero">
@@ -2526,7 +2562,8 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
       <button type="button" data-ea="gm" role="radio"><b>SG GM</b><small>แก้ไม้ตามระยะ · ตั้งค่าได้ครบ</small></button>
       <button type="button" data-ea="km" role="radio"><b>SG KM</b><small>เข้าไม้ที่โซน Key Level · แก้ไม้ที่โซนถัดไป</small></button>
     </div>
-    <small class="muted ea-card-n">ปุ่มดาวน์โหลดในกล่องติดตั้ง EA ด้านล่างจะเปลี่ยนตาม EA ที่เลือก</small>
+    <button type="button" id="aiTradeEntry" class="btn ghost"><span><b>GoldShark AI เทรด</b> · Demo เท่านั้น</span><span aria-hidden="true">›</span></button>
+    <small class="muted ea-card-n">SG GM / SG KM ใช้พอร์ตเดิม ส่วน AI เชื่อมบัญชี Demo แยกต่างหาก</small>
   </section>
   <details class="setup hl" id="setupBox" data-pages="setup">
     <summary><span class="hl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span class="hl-t"><b>ติดตั้ง EA และเชื่อมต่อ MT5</b><small>ดาวน์โหลด EA แล้วใส่โค้ดของคุณ ใช้เวลาไม่ถึง 5 นาที</small></span><span class="spacer"></span><span class="hint">ดูวิธีติดตั้ง</span></summary>
@@ -3531,6 +3568,7 @@ function logout(msg) {
   try { Object.keys(localStorage).filter(k => k.startsWith("gs_me_")).forEach(k => localStorage.removeItem(k)); } catch (e) {}
   store.del("gs_token"); store.del("gs_admin"); store.del("gs_adm_me"); delete document.body.dataset.admRole; store.del("gs_code"); store.del("gs_port"); store.del("gs_adm_list"); store.del("gs_adm_pays");
   session = { mode: null }; dashData = null; curPage = null;
+  aiMemberReset();
   pauseLivePaint(); fbSync(); renderBell.accHtml = null;
   $("bpAcc").innerHTML = ""; $("bpList").innerHTML = "";
   $("whoami").textContent = "";
@@ -5116,8 +5154,92 @@ $('memberPortDlg').addEventListener('close',()=>{memberPortSeq++;memberPortData=
 
 
 
-const PAGES = { all: "All Ports", port: "EA Ports", profit: "กำไร", rank: "Rank", plan: "แพ็กเกจ", cfg: "ตั้งค่า EA", setup: "ติดตั้ง" };
+// Member AI preview: separate controls, no user_ea or host_set writes.
+let aiMemberBusy=false, aiMemberDirty=false, aiMemberSession=null;
+const aiMemberError={
+  not_configured:"AI Preview ยังไม่ได้ตั้งค่า Owner Code หรือฐานข้อมูล AI",
+  preview_only:"AI ใช้ได้เฉพาะ Preview สำหรับทดสอบ",
+  owner_only:"เมนูนี้เปิดเฉพาะบัญชีสมาชิกเจ้าของระบบ",
+  member_auth_unavailable:"ตรวจสอบบัญชีสมาชิกไม่ได้ชั่วคราว",
+  storage_error:"เชื่อมฐานข้อมูล AI ไม่ได้",
+  invalid_demo_account:"ตรวจสอบเลขบัญชี เซิร์ฟเวอร์ และสัญลักษณ์ทอง",
+  connect_first:"เชื่อมบัญชี Demo ก่อน",
+  terminal_unavailable:"Agent ไม่พบ MT5 Demo",
+  wrong_account:"บัญชี/เซิร์ฟเวอร์บน VPS ไม่ตรงกับที่เชื่อม",
+  not_demo:"ปฏิเสธ: MT5 ไม่ใช่บัญชี Demo",
+  symbol_unavailable:"ไม่พบสัญลักษณ์ทองใน MT5",
+  no_fresh_bars:"ไม่มีข้อมูลแท่ง M15 ล่าสุด (ตลาดอาจปิด)",
+  ai_http_error:"AI Core ตอบกลับผิดพลาด",
+  analysis_failed:"วิเคราะห์ไม่สำเร็จ"
+};
+function aiMemberReset(){
+  aiMemberSession=null;aiMemberDirty=false;
+  $("aiMemberForm").reset();$("aiMemberForm").hidden=true;
+  $("aiMemberState").textContent="กำลังตรวจสิทธิ์และสถานะ Agent…";
+  $("aiMemberSignal").textContent="—";$("aiMemberAccuracy").textContent="—";$("aiMemberTotal").textContent="—";
+  $("aiMemberBar").textContent="ยังไม่มีข้อมูล";$("aiMemberSample").textContent="ยังไม่มีผลประเมิน";
+  $("aiMemberReason").textContent="";$("aiMemberCommand").textContent="";
+}
+function aiMemberPaint(r){
+  if(!r.ok&&["invalid_demo_account","connect_first"].includes(r.error)){
+    $("aiMemberState").textContent=aiMemberError[r.error];return;
+  }
+  $("aiMemberForm").hidden=!r.ok;
+  if(!r.ok){
+    $("aiMemberState").textContent=aiMemberError[r.error] || "เชื่อมต่อ AI ไม่สำเร็จ";
+    $("aiMemberSignal").textContent=$("aiMemberAccuracy").textContent=$("aiMemberTotal").textContent="—";
+    $("aiMemberBar").textContent="ยังไม่มีข้อมูล";$("aiMemberSample").textContent="ยังไม่มีผลประเมิน";$("aiMemberReason").textContent="";
+    return;
+  }
+  const c=r.command,p=r.online?r.report:null;
+  const states={stopped:"หยุด AI แล้ว",waiting:"กำลังรอ Agent",verified:"ยืนยันบัญชี Demo แล้ว",analyzing:"กำลังวิเคราะห์",ready:"AI ออนไลน์ · ตรวจสอบ Demo ผ่าน",blocked:"AI ถูกบล็อก",error:"AI พบปัญหา"};
+  $("aiMemberState").textContent=!c?"ยังไม่ได้เชื่อมบัญชี Demo":!p?"รอ Agent ยืนยัน · ยังไม่ทราบสถานะ MT5":(states[p.state]||"รอข้อมูล")+(p.error&&p.error!=="none"?" · "+(aiMemberError[p.error]||p.error):"");
+  $("aiMemberCommand").textContent=c?"บัญชีที่ขอเชื่อม: "+c.account.login+" / "+c.account.server+" · "+(c.desired==="run"?"ขอเริ่มวิเคราะห์":"ขอหยุด"):"";
+  if(c&&!aiMemberDirty){
+    $("aiMemberLogin").value=c.account.login;$("aiMemberServer").value=c.account.server;$("aiMemberSymbol").value=c.account.symbol;
+  }
+  $("aiMemberStart").disabled=!c||c.desired==="run";
+  $("aiMemberStop").disabled=!c||c.desired==="stop";
+  const valid=p?.demoVerified===true&&p.executionAllowed===false&&p.state==="ready";
+  $("aiMemberSignal").textContent=valid&&p.signal?p.signal:"—";
+  $("aiMemberBar").textContent=valid&&p.bar?new Date(p.bar*1000).toLocaleString("th-TH"):"ยังไม่มีข้อมูลล่าสุด";
+  $("aiMemberAccuracy").textContent=valid&&p.evaluated?(100*p.correct/p.evaluated).toFixed(1)+"%":"—";
+  $("aiMemberSample").textContent=valid?p.correct+" ถูก / "+p.evaluated+" ประเมินแล้ว":"ยังไม่มีผลประเมิน";
+  $("aiMemberTotal").textContent=valid?String(p.total):"—";
+  $("aiMemberReason").textContent=valid?p.reason||"":"";
+}
+async function aiMemberRequest(action="status",extra={}){
+  if(session.mode!=="user"||!session.token||curPage!=="ai"||aiMemberBusy)return;
+  const owner=session;
+  if(aiMemberSession!==owner){aiMemberReset();aiMemberSession=owner;}
+  if(!API_URL){aiMemberPaint({ok:false,error:"preview_only"});return;}
+  aiMemberBusy=true;
+  $("aiMemberRefresh").disabled=true;$("aiMemberConnect").disabled=true;
+  if(action!=="status")$("aiMemberState").textContent="กำลังส่งคำสั่ง…";
+  try{
+    const res=await fetch("/api/ai-member",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,token:owner.token,...extra}),signal:AbortSignal.timeout(65000)});
+    const r=await res.json();
+    if(session!==owner||curPage!=="ai")return;
+    if(r.ok&&action==="connect")aiMemberDirty=false;
+    aiMemberPaint(r);
+  }catch(e){if(session===owner&&curPage==="ai")aiMemberPaint({ok:false,error:"storage_error"});}
+  finally{aiMemberBusy=false;$("aiMemberRefresh").disabled=false;$("aiMemberConnect").disabled=false;}
+}
+$("aiMemberForm").addEventListener("input",()=>{aiMemberDirty=true;});
+$("aiMemberForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  aiMemberRequest("connect",{login:$("aiMemberLogin").value,server:$("aiMemberServer").value,symbol:$("aiMemberSymbol").value,demoConsent:$("aiMemberConsent").checked});
+});
+$("aiMemberStart").addEventListener("click",()=>aiMemberRequest("start"));
+$("aiMemberStop").addEventListener("click",()=>aiMemberRequest("stop"));
+$("aiMemberRefresh").addEventListener("click",()=>aiMemberRequest());
+$("aiTradeEntry").addEventListener("click",()=>setPage("ai"));
+setInterval(()=>{if(!document.hidden&&curPage==="ai")aiMemberRequest();},45000);
+
+
+const PAGES = { ai: "AI เทรด", all: "All Ports", port: "EA Ports", profit: "กำไร", rank: "Rank", plan: "แพ็กเกจ", cfg: "ตั้งค่า EA", setup: "ติดตั้ง" };
 const PAGE_SUB = {
+  ai: "GoldShark AI Auto · เชื่อมและติดตามบัญชี Demo แยกจาก EA เดิม",
   rank: "จัดอันดับกำไรปิดจริง 7 วัน และเลือกชุดค่าที่ตรงกับพอร์ตของคุณ",
   all: "ภาพรวมทุกพอร์ตของคุณ แตะพอร์ตเพื่อดูรายละเอียด",
   port: "กราฟสด ไม้ที่เปิดอยู่ และสถานะ EA ของพอร์ตนี้",
@@ -5138,6 +5260,7 @@ function setPage(pg, opts = {}) {
   $("dashView").dataset.pg = pg;
   document.querySelectorAll(".rail a[data-pg]").forEach(a => a.classList.toggle("active", a.dataset.pg === pg && !a.dataset.open));
   pageTitle(); renderEaUpd();
+  if (pg === "ai") aiMemberRequest();
   if (pg === "rank") rankLoad().finally(()=>{if(curPage==="rank")memberRankLoad();});
   if (opts.open) { const t = $(opts.open); if (t) { if (t.tagName === "DETAILS") t.open = true; setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 30); } }
   else if (!opts.keepScroll) window.scrollTo({ top: 0 });
