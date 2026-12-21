@@ -2238,6 +2238,25 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
   #dayChips{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
   #dayChips .chip{padding:8px 0!important;text-align:center;font-size:13px}
 }
+
+/* GoldShark: smooth scrolling — same layout, static surfaces, fewer compositing layers. */
+body[data-view="dashView"]::before{inset:0;animation:none!important;transform:none!important}
+body[data-view="dashView"]{--lg-bg:rgba(18,26,44,.92);--lg-bg2:rgba(22,32,54,.94);--lg-blur:none}
+#dashView *,body[data-view="dashView"] .bar,body[data-view="dashView"] .bar *,body[data-view="dashView"] .rail,
+body[data-view="dashView"] .lang-menu,body[data-view="dashView"] .inst-bar{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important
+}
+body[data-view="dashView"] .bar{background:#0b111e!important}
+body[data-view="dashView"] .rail{background:#131c2b!important}
+#dashView .card,#dashView .kpi,#secOverview .ov-big,#secOverview .ov-metrics .tile,#secOverview>.ov-conn,
+#dashView .bk,#dashView .ptab,#dashView .prow:not(.head):not(.total),#dashView details.setup{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 3px 10px rgba(0,0,0,.18)!important
+}
+#dashView .card::after,#dashView .kpi::after,#secOverview .ov-big::after,#secOverview .ov-metrics .tile::after,#dashView .bk::after{display:none!important}
+body[data-view="dashView"] .brand-name span,#dashView .sess-dot,#dashView #dDot.on::after,#dashView .live-badge i,#dashView .px-live i,#dashView .hedge-bar .hb-tag i{animation:none!important}
+#dashView .num,#dashView .pp-px,#dashView .hdr-px{font-variant-numeric:tabular-nums}
+#dashView .port-tabs,#dashView .pp-table,#dashView .bk-tbl-wrap,#dashView .bk-hr-list{overscroll-behavior-x:contain}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -2431,7 +2450,7 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
       <div class="member-alias-form">
         <label><span class="rank-filter-label">ชื่อแสดงผลของคุณในหน้า Rank</span><input class="field" id="memberAlias" autocomplete="off" maxlength="24" placeholder="ตั้งนามแฝง"></label>
         <button type="button" id="memberAliasSave" class="btn small" disabled>บันทึกชื่อ</button>
-        <small class="member-alias-note">ชื่อแสดงผลจะปรากฏพร้อมยอดกำไรสะสมให้สมาชิกคนอื่นเห็น · ไม่ใช้ชื่อจริงหรือเลขบัญชี · เว้นว่างเพื่อใช้ชื่อระบบ</small>
+        <small class="member-alias-note">ชื่อแสดงผลจะปรากฏพร้อมยอดกำไรสะสมแก่สมาชิกคนอื่น · เว้นว่างเพื่อใช้ชื่อที่สมัครสมาชิก · ไม่ใส่เบอร์โทร อีเมล หรือเลขบัญชี</small>
         <small class="member-alias-note" id="memberAliasStatus" role="status"></small>
       </div>
       <p class="rank-note" style="margin-top:12px">100 USC = 1 USD · นับเฉพาะประวัติกำไรที่ยังจัดเก็บอยู่ (สูงสุด 400 วันต่อพอร์ต) ไม่ใช่ผลกำไรตลอดอายุบัญชี · พอร์ตที่ถูกลบหรือไม่มีข้อมูลจะไม่ถูกนับ</p>
@@ -3084,6 +3103,46 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
 
+
+// Only used for generated, read-only/list markup (never settings forms).
+// Keep compatible DOM nodes to preserve nested scrollers, focus and listeners.
+const paintedMarkup = new WeakMap();
+function patchDisplayNodes(root, next) {
+  const key = node => node.nodeType === 1 ? (node.id || node.getAttribute("data-pcode") || "") : "";
+  const compatible = (a,b) => a && a.nodeType === b.nodeType && a.nodeName === b.nodeName && key(a) === key(b);
+  const nodes = Array.from(next.childNodes);
+  nodes.forEach((b,i) => {
+    const a = root.childNodes[i];
+    if (!compatible(a,b)) {
+      if (a) root.replaceChild(b.cloneNode(true),a); else root.appendChild(b.cloneNode(true));
+      return;
+    }
+    if (a.nodeType === 3 || a.nodeType === 8) {
+      if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue;
+      return;
+    }
+    if (a.nodeType !== 1) return;
+    for (const attr of Array.from(a.attributes)) if (!b.hasAttribute(attr.name)) a.removeAttribute(attr.name);
+    for (const attr of Array.from(b.attributes)) if (a.getAttribute(attr.name) !== attr.value) a.setAttribute(attr.name,attr.value);
+    patchDisplayNodes(a,b);
+  });
+  while(root.childNodes.length > nodes.length) root.removeChild(root.lastChild);
+}
+function paintDisplay(el, html) {
+  if (!el) return;
+  html = String(html);
+  if (paintedMarkup.get(el) === html) return;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  patchDisplayNodes(el,tpl.content);
+  paintedMarkup.set(el,html);
+}
+function putText(el, value) {
+  if (!el) return;
+  const txt=String(value);
+  if (el.textContent !== txt) el.textContent=txt;
+}
+
 /* ============ API ============ */
 async function api(action, data = {}) {
   if (!API_URL) return demoApi(action, data);
@@ -3173,12 +3232,12 @@ function demoApi(action, d) {
       const u=uOf(); if(!u)return res({ok:false,error:'กรุณาเข้าสู่ระบบใหม่'});
       if(action==='rank_alias'){
         const alias=String(d.alias||'').trim();
-        if(alias&&(!/^[\p{L}\p{M}\p{N}_ -]{2,24}$/u.test(alias)||/\d{7,}/.test(alias)))return res({ok:false,error:'ใช้นามแฝง 2–24 ตัวอักษร ไม่ใส่เบอร์โทรหรือเลขบัญชี'});
+        if(alias&&(!/^[\p{L}\p{M}\p{N}_ -]{2,24}$/u.test(alias)||/\p{Nd}(?:[\s()+.\-]*\p{Nd}){6}/u.test(alias)))return res({ok:false,error:'ใช้นามแฝง 2–24 ตัวอักษร ไม่ใส่เบอร์โทรหรือเลขบัญชี'});
         demoMemberAlias=alias;return res({ok:true});
       }
       const samples=demoRankMembers();
       const rows=samples.map(x=>({...x,total:Math.round((x.cent/100+x.usd)*100)/100})).sort((a,b)=>b.total-a.total);
-      return res({ok:true,rows,total:Math.round(rows.reduce((s,x)=>s+x.total,0)*100)/100,memberCount:rows.length,portCount:rows.reduce((s,x)=>s+x.centPorts+x.usdPorts,0),time:Date.now(),myAlias:demoMemberAlias,defaultAlias:'สมาชิก-DEMO'});
+      return res({ok:true,rows,total:Math.round(rows.reduce((s,x)=>s+x.total,0)*100)/100,memberCount:rows.length,portCount:rows.reduce((s,x)=>s+x.centPorts+x.usdPorts,0),time:Date.now(),myAlias:demoMemberAlias,defaultAlias:'ต้น GoldShark'});
     }
 
     if(action==='rank_member_ports'){const u=uOf(); if(!u)return res({ok:false,error:'กรุณาเข้าสู่ระบบใหม่'});return res(demoRankMemberPorts(d.memberKey)||{ok:false,error:'ไม่พบสมาชิกนี้'});}
@@ -3404,6 +3463,8 @@ function show(view) {
   $("rail").hidden = view !== "dashView";
   ["loginView", "dashView", "adminView"].forEach(v => $(v).hidden = v !== view);
   $("logoutBtn").hidden = view === "loginView";
+  if (view === "dashView" && curPage === "port") requestAnimationFrame(() => renderLive());
+  else pauseLivePaint();
 }
 
 /* หน้าแอดมินแยก: goldshark.vercel.app/admin (ทดสอบในเครื่องใช้ #admin) */
@@ -3479,7 +3540,9 @@ function logout(msg) {
   ++meSeq;
   try { Object.keys(localStorage).filter(k => k.startsWith("gs_me_")).forEach(k => localStorage.removeItem(k)); } catch (e) {}
   store.del("gs_token"); store.del("gs_admin"); store.del("gs_adm_me"); delete document.body.dataset.admRole; store.del("gs_code"); store.del("gs_port"); store.del("gs_adm_list"); store.del("gs_adm_pays");
-  session = { mode: null };
+  session = { mode: null }; dashData = null; curPage = null;
+  pauseLivePaint(); fbSync(); renderBell.accHtml = null;
+  $("bpAcc").innerHTML = ""; $("bpList").innerHTML = "";
   $("whoami").textContent = "";
   $("bellBtn").hidden = true; $("bellPanel").hidden = true;
   $("hdrPx").hidden = true; hdrLast = null;
@@ -3529,12 +3592,14 @@ function applyMe(r) {
   dashData = r;
   if (r.planLabels) Object.assign(PLAN_LABEL, r.planLabels);
   if (r.license) { session.port = r.license.code; store.set("gs_port", r.license.code); }
+  if (r.license && fbESKey && r.license.fbKey === fbESKey && fbLastTick && Date.now() - fbTickAt < 15000 && (!r.snapshot?.time || !fbLastTick.t || fbLastTick.t * 1000 >= r.snapshot.time - 2000)) applyTick(fbLastTick, true);
   meCachePut(r);
   markSynced();
   checkPayResult(r.payments || []);
   renderPorts();
   renderDash();
   renderBell();
+  fbSync();
   // Other ports are fetched on demand (or a throttled hover), not in a bulk loop.
 }
 
@@ -3577,6 +3642,7 @@ function switchPort(code) {
   if (!code || code === session.port) return;
   hostEditing = false; delete $("hostForm").dataset.filled;
   session.port = code; store.set("gs_port", code);
+  pauseLivePaint(); fbSync();
   if (curPage === "all") setPage("port");
   document.querySelectorAll(".pchip[data-pcode]").forEach(x => x.classList.toggle("active", x.dataset.pcode === code));
   fillCfg(true); lotDirty = false;
@@ -3584,7 +3650,7 @@ function switchPort(code) {
   if (c && c.ok) { dashData = Object.assign({}, c, { ports: dashData.ports || c.ports }); renderDash(); }
   else $("dashView").classList.add("port-loading");
   $("syncing").hidden = false;
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: "auto" });
   loadMe();
 }
 
@@ -3616,20 +3682,25 @@ function renderBell() {
   const unread = acts.filter(a => a.t > seen).length;
   $("bellBtn").hidden = false;
   $("bellDot").hidden = !unread; $("bellDot").textContent = unread > 9 ? "9+" : unread;
+  if ($("bellPanel").hidden) return;
   $("bpCount").textContent = acts.length ? `ล่าสุด ${acts.length} รายการ` : "";
   $("bpList").innerHTML = acts.length ? acts.map(a => `<div class="bp-item ${a.t > seen ? "new" : ""}">
       <span class="bp-ico ${a.kind === "admin" ? "admin" : a.kind === "pay" || a.kind === "pay_submit" ? "pay" : a.kind === "ea_toggle" ? "ea" : ""}">${actIco(a.kind)}</span>
       <span class="bp-txt">${esc(a.text)}<small>${a.port ? esc(a.port) + " · " : ""}${ago(a.t)}</small></span></div>`).join("")
     : `<div class="bp-empty">ยังไม่มีรายการ ทุกอย่างที่ทำในบัญชี เช่น บันทึกการตั้งค่า เปิด/ปิด EA ชำระเงิน จะแสดงที่นี่</div>`;
   const g = (dashData && dashData.google) || {};
-  $("bpAcc").innerHTML = `<div>บัญชี: <b>${esc((dashData.user || {}).login || "")}</b></div>` +
+  const accHtml = `<div>บัญชี: <b>${esc((dashData.user || {}).login || "")}</b></div>` +
     (g.linked ? `<div class="g-ok">✓ ผูกบัญชี Google แล้ว (${esc(g.email)}) เข้าสู่ระบบด้วยปุ่ม Google ได้</div>`
       : (g.clientId || !API_URL) ? `<div>ผูกบัญชี Google ไว้ เข้าสู่ระบบได้ด้วยคลิกเดียว</div><div id="gLinkBtn" class="g-btn"></div>` : "");
-  if (!g.linked && (g.clientId || !API_URL)) gRender($("gLinkBtn"), "link");
+  if (renderBell.accHtml !== accHtml) {
+    $("bpAcc").innerHTML = accHtml;
+    renderBell.accHtml = accHtml;
+    if (!g.linked && (g.clientId || !API_URL)) gRender($("gLinkBtn"), "link");
+  }
 }
 function bellOpen(open) {
   $("bellPanel").hidden = !open; $("bellBtn").setAttribute("aria-expanded", open);
-  if (open) { const acts = (dashData && dashData.activity) || []; if (acts.length) store.set(actSeenKey(), String(acts[0].t)); $("bellDot").hidden = true; }
+  if (open) { renderBell(); const acts = (dashData && dashData.activity) || []; if (acts.length) store.set(actSeenKey(), String(acts[0].t)); $("bellDot").hidden = true; }
   else renderBell();
 }
 $("bellBtn").addEventListener("click", e => { e.stopPropagation(); bellOpen($("bellPanel").hidden); });
@@ -3850,20 +3921,17 @@ function renderDash() {
   const names = { startLot: "ล็อตเริ่ม", gridDist: "ระยะแก้ไม้", lotMult: "ตัวคูณ", maxOrders: "ไม้สูงสุด", basketTP: "TP ตะกร้า" };
   $("setStrip").innerHTML = Object.keys(names).map(k => `<span>${names[k]}<b>${k === "gridDist" ? Number(C[k]).toFixed(1) : esc(C[k])}</b></span>`).join("");
   $("myCode").textContent = L.code;
-  renderProfit();
-  renderLive();
-  renderBaskets(); renderPerp();
-  renderHdrPx();
-  renderEaBadge();
+  if ((curPage === "port" || curPage === "profit") && !($("pCal").contains(document.activeElement) && document.activeElement?.tagName === "INPUT")) renderProfit();
+  if (curPage === "port") { renderLive(); renderBaskets(); renderPerp(); renderHdrPx(); renderEaBadge(); }
   syncLot();
-  renderNews();
+  if (curPage === "port") renderNews();
   fillCfg(false);
   const pLeft = L.purgeAt && !S ? L.purgeAt - Date.now() : 0;
   $("purgeNote").hidden = !pLeft;
   if (pLeft) $("purgeNote").innerHTML = `⚠ เชื่อม EA กับบัญชี MT5 ภายใน <b>${purgeLeftText(pLeft)}</b> ถ้ายังไม่เชื่อม โค้ดนี้จะถูกลบอัตโนมัติ`;
   if (!setupTouched) $("setupBox").open = !S;
   $("portSetupNote").hidden = !!S;
-  drawChart();
+  if (curPage === "port") drawChart();
 }
 
 document.querySelectorAll(".chart-head .seg button").forEach(b => b.addEventListener("click", () => {
@@ -3876,6 +3944,9 @@ function drawChart() {
   const box = $("chart");
   const since = Date.now() - range * 86400000;
   const H = (dashData.history || []).filter(p => p.t >= since);
+  const historyKey = JSON.stringify(H);
+  if (drawChart.lastKey === historyKey) return;
+  drawChart.lastKey = historyKey;
   if (H.length < 2) { box.innerHTML = `<div class="chart-empty">ยังมีข้อมูลไม่พอวาดกราฟ<br>EA จะบันทึกจุดทุก 5 นาทีหลังเชื่อมต่อ</div>`; return; }
   const W = 1000, HT = 260, pad = 8;
   const t0 = H[0].t, t1 = H[H.length - 1].t;
@@ -3967,8 +4038,9 @@ function demoDaily() {
 
 
 function hourlyMap() {
-  const m = new Map();
   const raw = dashData && dashData.snapshot && dashData.snapshot.hourly;
+  if (hourlyMap.last && raw === hourlyMap.raw) return hourlyMap.last;
+  const m = new Map(); hourlyMap.raw = raw; hourlyMap.last = m;
   if (!raw) return m;
   String(raw).split("|").forEach(x => {
     const [h, v] = x.split("_");
@@ -4150,9 +4222,13 @@ function renderSessions(m, dm) {
 }
 
 function renderProfit() {
+  const sn = dashData && dashData.snapshot, lic = dashData && dashData.license;
+  const key = () => JSON.stringify([lic?.code,lic?.currency,sn?.hourly,sn?.daily,sn?.balance,Math.floor(Date.now()/3600000),calSt]);
+  if (renderProfit.lastKey === key()) return;
   const m = hourlyMap(), dm = dailyMap();
   renderCal(dm);
   renderSessions(m, dm);
+  renderProfit.lastKey = key();
 }
 
 
@@ -4783,7 +4859,7 @@ function renderNews() {
   const st = dashData.newsStatus;
   let empty = "ไม่มีข่าว USD ที่เหลือในสัปดาห์นี้";
   if (st && !st.ok) empty = "โหลดปฏิทินข่าวจาก ForexFactory ไม่ได้ชั่วคราว ระบบจะลองใหม่อัตโนมัติทุก 10 นาที";
-  $("newsList").innerHTML = cal.join("") || `<div class="pempty" style="height:80px">${empty}</div>`;
+  paintDisplay($("newsList"), cal.join("") || `<div class="pempty" style="height:80px">${empty}</div>`);
 }
 
 
@@ -4794,7 +4870,7 @@ function demoRankMembers(){
   return [
     {memberKey:'demo-member-0',alias:'Shark Alpha',cent:185245,centPorts:3,usd:765.28,usdPorts:2},
     {memberKey:'demo-member-1',alias:'Gold Rider',cent:98250,centPorts:2,usd:325.90,usdPorts:1},
-    {memberKey:'demo-member-2',alias:demoMemberAlias||'สมาชิก-DEMO',cent:64250,centPorts:2,usd:196.40,usdPorts:2,mine:true},
+    {memberKey:'demo-member-2',alias:demoMemberAlias||'ต้น GoldShark',cent:64250,centPorts:2,usd:196.40,usdPorts:2,mine:true},
     {memberKey:'demo-member-3',alias:'Ocean Wave',cent:18000,centPorts:1,usd:112.56,usdPorts:1},
     {memberKey:'demo-member-4',alias:'Blue Fin',cent:0,centPorts:0,usd:64.14,usdPorts:1},
     {memberKey:'demo-member-5',alias:'Silver Reef',cent:-2840,centPorts:1,usd:0,usdPorts:0}
@@ -4998,7 +5074,7 @@ async function memberRankLoad(force=false){
 async function memberAliasSave(){
   if(memberAliasBusy||!memberRankData||memberRankOwner!==session.token)return;
   const alias=$('memberAlias').value.trim(),owner=session.token;
-  if(alias&&(!/^[\p{L}\p{M}\p{N}_ -]{2,24}$/u.test(alias)||/\d{7,}/.test(alias))){$('memberAliasStatus').textContent='ใช้นามแฝง 2–24 ตัวอักษร ไม่ใส่เบอร์โทรหรือเลขบัญชี';return;}
+  if(alias&&(!/^[\p{L}\p{M}\p{N}_ -]{2,24}$/u.test(alias)||/\p{Nd}(?:[\s()+.\-]*\p{Nd}){6}/u.test(alias))){$('memberAliasStatus').textContent='ใช้นามแฝง 2–24 ตัวอักษร ไม่ใส่เบอร์โทรหรือเลขบัญชี';return;}
   memberAliasBusy=true;$('memberAliasSave').disabled=true;$('memberAliasStatus').textContent='กำลังบันทึก…';
   const r=await api('rank_alias',{token:owner,alias});
   if(owner!==session.token)return;
@@ -5076,7 +5152,15 @@ function setPage(pg, opts = {}) {
   if (opts.open) { const t = $(opts.open); if (t) { if (t.tagName === "DETAILS") t.open = true; setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 30); } }
   else if (!opts.keepScroll) window.scrollTo({ top: 0 });
   if (pg === "setup" && !setupTouched) $("setupBox").open = !(dashData && dashData.hosting);
-  if (pg === "port") { liveSig = ""; setTimeout(() => { if (dashData) renderLive(); }, 60); }
+  if (pg !== "port") pauseLivePaint();
+  fbSync();
+  if (dashData && dashData.license && (pg === "port" || pg === "profit")) {
+    requestAnimationFrame(() => {
+      if (curPage !== pg || session.mode !== "user" || !dashData || !dashData.license || dashData.license.code !== session.port) return;
+      renderProfit();
+      if (pg === "port") { renderLive(); renderBaskets(); renderPerp(); renderHdrPx(); renderEaBadge(); renderNews(); drawChart(); }
+    });
+  }
 }
 document.querySelectorAll(".rail a[data-pg]").forEach(a => a.addEventListener("click", e => {
   e.preventDefault(); setPage(a.dataset.pg, { open: a.dataset.open });
@@ -5303,28 +5387,34 @@ async function manualRefresh(fromPull) {
 
 // มือถือ: ดึงหน้าลงจากด้านบนสุดเพื่อรีเฟรช
 (() => {
-  let y0 = null, dy = 0;
+  let y0 = null, x0 = 0, dy = 0;
   const hint = $("pullHint"), txt = $("pullText");
+  const cancel = () => { y0 = null; dy = 0; if (!refreshing) hint.classList.remove("show"); };
   window.addEventListener("touchstart", e => {
-    if (document.body.dataset.view !== "dashView" || window.scrollY > 0 || refreshing) { y0 = null; return; }
-    y0 = e.touches[0].clientY; dy = 0;
+    if (document.body.dataset.view !== "dashView" || window.scrollY > 0 || refreshing || e.touches.length !== 1 ||
+        e.target.closest("dialog, #liveChart, #portTabs, #ppTable, .bk-tbl-wrap, .bk-hr-list, input, select, textarea, .rail")) { cancel(); return; }
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0;
   }, { passive: true });
   window.addEventListener("touchmove", e => {
     if (y0 === null) return;
+    if (e.touches.length !== 1 || window.scrollY > 0) { cancel(); return; }
     dy = e.touches[0].clientY - y0;
-    if (dy > 20) { hint.classList.add("show"); txt.textContent = dy > 80 ? "ปล่อยเพื่อรีเฟรช" : "ดึงลงเพื่อรีเฟรช"; }
+    const dx = Math.abs(e.touches[0].clientX - x0);
+    if (dy < -8 || (dx > 12 && dx > Math.abs(dy))) { cancel(); return; }
+    if (dy > 20) { hint.classList.add("show"); putText(txt,dy > 80 ? "ปล่อยเพื่อรีเฟรช" : "ดึงลงเพื่อรีเฟรช"); }
     else hint.classList.remove("show");
   }, { passive: true });
+  window.addEventListener("touchcancel", cancel, { passive: true });
   window.addEventListener("touchend", async () => {
     if (y0 === null) return;
     y0 = null;
-    if (dy > 80) {
-      hint.classList.add("show", "go"); txt.textContent = "กำลังอัปเดต…";
+    if (dy > 80 && window.scrollY <= 0) {
+      hint.classList.add("show", "go"); putText(txt,"กำลังอัปเดต…");
       await manualRefresh(true);
-      txt.textContent = "อัปเดตแล้ว";
+      putText(txt,"อัปเดตแล้ว");
       setTimeout(() => hint.classList.remove("show", "go"), 600);
     } else hint.classList.remove("show");
-  });
+  }, { passive: true });
 })();
 
 /* ============ แถบเลือกพอร์ต ============ */
@@ -5356,12 +5446,12 @@ function renderPorts() {
   $("portArrange").hidden = ports.length < 2;
   $("portsTotal").hidden = true;
   $("portsSum").textContent = ports.length ? `${ports.length} พอร์ต · ออนไลน์ ${on}${ci.paid ? ` · แพ็กเกจครอบคลุม ${Math.min(ports.length, ci.max)}/${ci.max}` : ""}` : "";
-  $("allKpis").innerHTML = !live ? "" : `
+  paintDisplay($("allKpis"), !live ? "" : `
     <div class="kpi"><span>Balance รวม</span><b class="num">${usd(bal)}</b><small>${hasCent ? "USD · พอร์ตเซ็นต์ ÷ 100" : "USD"}</small></div>
     <div class="kpi"><span>Equity รวม</span><b class="num gold-num">${usd(eq)}</b><small>${bal > 0 ? (eq / bal * 100).toFixed(2) + "% ของ Balance" : "&nbsp;"}</small></div>
     <div class="kpi"><span>ลอยรวม</span><b class="num ${cls(flt)}">${sgnUsd(flt)}</b><small>ออนไลน์ ${on}/${ports.length} พอร์ต</small></div>
     <div class="kpi hl ${today < 0 ? "bad" : ""}"><span>กำไรวันนี้รวม</span><b class="num ${cls(today)}">${sgnUsd(today)}</b><small class="${cls(today)}">${tpct != null && isFinite(tpct) ? (today >= 0 ? "▲ +" : "▼ ") + tpct.toFixed(2) + "%" : "&nbsp;"}</small></div>
-    <div class="kpi"><span>กำไร 7 วันรวม</span><b class="num ${cls(week)}">${sgnUsd(week)}</b><small>ปิดแล้ว · เวลาไทย</small></div>`;
+    <div class="kpi"><span>กำไร 7 วันรวม</span><b class="num ${cls(week)}">${sgnUsd(week)}</b><small>ปิดแล้ว · เวลาไทย</small></div>`);
   const row = (p, idx) => {
     const dl = daysLeft(p.expires), none = p.plan === "none";
     const left = p.status !== "active" ? "ถูกระงับ" : none ? "ยังไม่มีแพ็กเกจ" : p.plan === "life" ? "ถาวร" : dl > 0 ? `เหลือ ${dl} วัน` : "หมดอายุ";
@@ -5389,10 +5479,10 @@ function renderPorts() {
   const head = ports.length ? `<div class="prow head"><span class="pr-name">พอร์ต</span><span class="pr-c">Balance</span><span class="pr-c">Equity</span><span class="pr-c">ลอย</span><span class="pr-c">วันนี้</span><span class="pr-c">7 วัน</span><span class="pr-go"></span></div>` : "";
   const total = live >= 2 ? `<div class="prow total"><span class="pr-name"><b>รวม (USD)</b></span><span class="pr-c"><i>Balance</i><b class="num">${usd(bal)}</b></span><span class="pr-c"><i>Equity</i><b class="num">${usd(eq)}</b></span><span class="pr-c"><i>ลอย</i><b class="num ${cls(flt)}">${sgnUsd(flt)}</b></span><span class="pr-c"><i>วันนี้</i><b class="num ${cls(today)}">${sgnUsd(today)}</b></span><span class="pr-c"><i>7 วัน</i><b class="num ${cls(week)}">${sgnUsd(week)}</b></span><span class="pr-go"></span></div>` : "";
   const add = ports.length < (dashData.maxPorts || 10) && !portArr ? `<button class="prow add ${ci.paid && !ci.free ? "over" : ""}" id="addPortBtn"><b>+ เปิดพอร์ตใหม่</b><small>${ci.paid ? (ci.free ? `ใช้แพ็กเกจเดิมได้อีก ${ci.free} พอร์ต (สูงสุด ${ci.max})` : `ครบ ${ci.max} พอร์ตแล้ว พอร์ตต่อไปต้องชำระเพิ่ม`) : `1 แพ็กเกจ ใช้ได้ ${ci.max} พอร์ต`}</small></button>` : "";
-  $("portList").innerHTML = head + ports.map(row).join("") + total + add;
+  paintDisplay($("portList"), head + ports.map(row).join("") + total + add);
   // แถบสลับพอร์ต (หน้าพอร์ต / กำไร / ตั้งค่า / แพ็กเกจ)
-  $("portTabs").innerHTML = ports.map(p => `<button class="ptab ${p.code === cur ? "on" : ""}" data-pcode="${esc(p.code)}"><span class="dot ${p.online ? "on" : ""}"></span><b>${esc(p.label)}</b><small>${p.account ? esc(p.account) : (p.port === "usd" ? "USD" : p.port === "cent" ? "Cent" : "")}</small>${eaOld(p.version, eaKindOf(p)) ? '<i class="upd-dot" title="ต้องอัปเดต EA"></i>' : ""}${p.eaOff ? '<span class="ea-x">EA ปิด</span>' : ""}</button>`).join("")
-    + (ports.length < (dashData.maxPorts || 10) ? `<button class="ptab add" data-addport="1">+ เพิ่มพอร์ต</button>` : "");
+  paintDisplay($("portTabs"), ports.map(p => `<button class="ptab ${p.code === cur ? "on" : ""}" data-pcode="${esc(p.code)}"><span class="dot ${p.online ? "on" : ""}"></span><b>${esc(p.label)}</b><small>${p.account ? esc(p.account) : (p.port === "usd" ? "USD" : p.port === "cent" ? "Cent" : "")}</small>${eaOld(p.version, eaKindOf(p)) ? '<i class="upd-dot" title="ต้องอัปเดต EA"></i>' : ""}${p.eaOff ? '<span class="ea-x">EA ปิด</span>' : ""}</button>`).join("")
+    + (ports.length < (dashData.maxPorts || 10) ? `<button class="ptab add" data-addport="1">+ เพิ่มพอร์ต</button>` : ""));
   initPage(); pageTitle();
 }
 $("portList").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset && e.target.dataset.pcode) { e.preventDefault(); e.target.click(); } });
@@ -5402,6 +5492,7 @@ $("portTabs").addEventListener("click", e => {
   if (e.target.closest("[data-addport]")) { const a = $("addPortBtn"); if (a) a.click(); }
 });
 $("portTabs").addEventListener("pointerenter", e => {
+  if (e.pointerType !== "mouse") return;
   const b = e.target.closest && e.target.closest("[data-pcode]"); if (!b || b.dataset.pcode === session.port) return;
   const c = meCacheGet(b.dataset.pcode);
   if (!c || Date.now() - (c._t || 0) > PREFETCH_FRESH) prefetchPort(b.dataset.pcode);
@@ -5450,6 +5541,7 @@ $("eaOn").addEventListener("change", async () => {
 });
 // ชี้เมาส์/แตะการ์ด → เริ่มโหลดพอร์ตนั้นรอไว้
 $("portList").addEventListener("pointerenter", e => {
+  if (e.pointerType !== "mouse") return;
   const b = e.target.closest && e.target.closest("[data-pcode]"); if (!b || b.dataset.pcode === session.port) return;
   const c = meCacheGet(b.dataset.pcode);
   if (!c || Date.now() - (c._t || 0) > PREFETCH_FRESH) prefetchPort(b.dataset.pcode);
@@ -6635,10 +6727,32 @@ function langSet(code) {
 /* ============ กราฟไม้ที่เปิดอยู่ (Lightweight Charts by TradingView) ============ */
 // ข้อมูลจาก EA 2.30+ (snapshot.live): { bid, ask, digits, bars:[[t,o,h,l,c],...M5], pos:[{s:1|-1, k:"m"|"b"|"h"|"r", p, v, pl}], next:{buy:{p,v},sell:{p,v}}, beOff, every }
 let lwcP = null, liveC = null, liveS = null, liveLines = [], liveTF = 5, liveSig = "";
+let liveInView = true, liveNeedsFull = true;
+function currentLivePage() {
+  return session.mode === "user" && curPage === "port" && !document.hidden &&
+    !!(dashData && dashData.license && dashData.license.code === session.port);
+}
+function canPaintLive() { return currentLivePage() && liveInView && document.body.dataset.view === "dashView"; }
+function pauseLivePaint() {
+  cancelAnimationFrame(liveTw); liveTw = 0;
+  cancelAnimationFrame(liveZRaf); liveZRaf = 0; clearTimeout(liveZT);
+  liveNeedsFull = true;
+}
+if (window.IntersectionObserver) {
+  const chartVisibility = new IntersectionObserver(entries => {
+    const visible = entries[0].isIntersecting;
+    if (visible === liveInView) return;
+    liveInView = visible;
+    if (!visible) pauseLivePaint();
+    else if (currentLivePage()) renderLive();
+  }, { rootMargin: "120px 0px" });
+  chartVisibility.observe($("liveChart"));
+}
+
 /* โซน Key Level ของ SG KM: แถบสีบนกราฟ (เขียว = โซนรอ Buy ใต้ราคา · แดง = โซนรอ Sell เหนือราคา) */
 let liveZ = [], liveZBid = 0, liveZRaf = 0, liveZKey = "", liveZDg = 2, liveZHooked = false, liveZT = 0;
 // วางแถบโซนใหม่เฉพาะตอนที่ต้องเปลี่ยน (ราคาใหม่ · เลื่อน/ซูมกราฟ · เปลี่ยนขนาด) ไม่วนทุกเฟรม กราฟจะได้ลื่นเหมือนเดิม
-function schedZones() { if (!liveZRaf && liveZ.length) liveZRaf = requestAnimationFrame(placeLiveZones); }
+function schedZones() { if (canPaintLive() && !liveZRaf && liveZ.length) liveZRaf = requestAnimationFrame(placeLiveZones); }
 function renderLiveZones(L, box) {
   let el = $("liveZones");
   if (!el) { el = document.createElement("div"); el.id = "liveZones"; box.appendChild(el); }
@@ -6664,7 +6778,7 @@ function renderLiveZones(L, box) {
 }
 function placeLiveZones() {
   liveZRaf = 0;
-  const el = $("liveZones"); if (!el || !liveS || !liveZ.length) return;
+  const el = $("liveZones"); if (!canPaintLive() || !el || !liveS || !liveZ.length) return;
   const box = el.parentElement, w = box.clientWidth - (liveC.priceScale("right").width() || 0), H = box.clientHeight - (liveC.timeScale().height() || 0);
   const dg = liveZDg;
   const items = liveZ.map(z => {
@@ -6683,7 +6797,7 @@ function placeLiveZones() {
   }
 }
 // เรียลไทม์แบบ TradingView: แท่งล่าสุดค่อยๆ ไหลไปหาราคาใหม่ (ไม่กระโดด) + เส้นราคาไม่กระพริบ
-let liveShown = null, liveLen = 0, liveTw = 0, liveTickAt = 0, liveLinesKey = "";
+let liveShown = null, liveLen = 0, liveTw = 0, liveTickAt = 0, liveLinesKey = "", liveLineTitles = [], liveBarsCache = [], liveDigits = null;
 function liveFmtPx(v, dg) { return (+v).toLocaleString("en-US", { minimumFractionDigits: dg, maximumFractionDigits: dg }); }
 function liveTween(prev, tb, dg) {
   cancelAnimationFrame(liveTw);
@@ -6693,13 +6807,22 @@ function liveTween(prev, tb, dg) {
   if (liveShown && liveShown.time < tb.time && prev && prev.time === liveShown.time) liveS.update(prev);   // ปิดแท่งเก่าให้ครบก่อนขึ้นแท่งใหม่
   const same = liveShown && liveShown.time === tb.time;
   const from = same ? liveShown.close : tb.open, hi0 = same ? liveShown.high : tb.open, lo0 = same ? liveShown.low : tb.open;
+  const owner = session, code = session.port, tf = liveTF;
+  const pxEls = [$("hdrPxV"), document.querySelector("#ppTicker .pp-px")];
+  const formatter = new Intl.NumberFormat("en-US", {minimumFractionDigits:dg, maximumFractionDigits:dg});
+  let lastPaint = -Infinity;
   const step = t => {
-    const k = Math.min(1, (t - now0) / dur), e = 1 - Math.pow(1 - k, 3), c = from + (tb.close - from) * e;
+    liveTw = 0;
+    if (owner !== session || code !== session.port || tf !== liveTF || !canPaintLive()) { liveNeedsFull = true; return; }
+    const k = Math.min(1, (t - now0) / dur);
+    if (k < 1 && t - lastPaint < 32) { liveTw = requestAnimationFrame(step); return; }
+    lastPaint = t;
+    const e = 1 - Math.pow(1 - k, 3), c = from + (tb.close - from) * e;
     const b = { time: tb.time, open: tb.open, high: Math.max(hi0, c), low: Math.min(lo0, c), close: c };
     if (k === 1) { b.high = Math.max(tb.high, c); b.low = Math.min(tb.low, c); }
     try { liveS.update(b); } catch (err) { return; }
     liveShown = b;
-    const txt = liveFmtPx(c, dg); [$("hdrPxV"), document.querySelector("#ppTicker .pp-px")].forEach(el => { if (el) el.textContent = txt; });   // ตัวเลขราคาไหลตามกราฟ
+    const txt = formatter.format(c); pxEls.forEach(el => putText(el,txt));   // ตัวเลขราคาไหลตามกราฟ
     if (k < 1) liveTw = requestAnimationFrame(step);
   };
   liveTw = requestAnimationFrame(step);
@@ -6735,7 +6858,7 @@ function liveBars(raw, tf, h1) {
 const EMA_COL = ["#FFD60A"];                          // EMA200 = เหลืองสด (ไม่ซ้ำสีแท่งและเส้นไม้)
 const TF_MIN = { 1: 1, 5: 5, 15: 15, 30: 30, 16385: 60, 16388: 240 };
 const TF_NAME = { 1: "M1", 5: "M5", 15: "M15", 30: "M30", 60: "H1", 240: "H4" };
-let liveEmaS = [];
+let liveEmaS = [], liveEmaCache = [];
 function emaCalc(bars, n) {
   if (!n || bars.length < n) return null;
   const k = 2 / (n + 1); let e = 0;
@@ -6770,12 +6893,23 @@ function renderLiveEma(L, C, disp) {
       lines.push({ nm, col: EMA_COL[ci], data, w: 3 });
     });
   });
-  while (liveEmaS.length > lines.length) liveC.removeSeries(liveEmaS.pop());
+  while (liveEmaS.length > lines.length) { liveC.removeSeries(liveEmaS.pop()); liveEmaCache.pop(); }
   lines.forEach((ln, i) => {
     const opt = { color: ln.col, lineWidth: ln.w, priceLineVisible: false, lastValueVisible: true, title: ln.nm, crosshairMarkerVisible: false,
       autoscaleInfoProvider: () => null };          // ไม่ให้เส้น EMA ที่อยู่ไกลบีบแท่งเทียนจนเล็ก
-    if (!liveEmaS[i]) liveEmaS[i] = liveC.addLineSeries(opt); else liveEmaS[i].applyOptions(opt);
-    liveEmaS[i].setData(ln.data);
+    const prev = liveEmaCache[i], data = ln.data;
+    if (!liveEmaS[i]) liveEmaS[i] = liveC.addLineSeries(opt);
+    else if (!prev || prev.nm !== ln.nm) liveEmaS[i].applyOptions(opt);
+    const old = prev && prev.nm === ln.nm ? prev.data : null;
+    const last = data[data.length - 1];
+    const sameHistory = old && old.length && last && (data.length === old.length || data.length === old.length + 1) &&
+      data.slice(0,-1).every((x,j) => x.time === old[j]?.time && x.value === old[j]?.value) &&
+      (data.length === old.length ? last.time === old[old.length-1].time : last.time > old[old.length-1].time);
+    if (sameHistory) {
+      const before = old[old.length-1];
+      if (last.time !== before.time || last.value !== before.value) liveEmaS[i].update(last);
+    } else liveEmaS[i].setData(data);
+    liveEmaCache[i] = {nm:ln.nm,data};
   });
   leg.hidden = !lines.length && !notes.length;
   leg.innerHTML = lines.map(l => `<span style="color:${l.col}"><i style="background:${l.col}"></i>${esc(l.nm)}</span>`).join("")
@@ -6784,6 +6918,8 @@ function renderLiveEma(L, C, disp) {
 const LIVE_COL = { m: ["#2FBF8A", "#E5283D"], b: ["#2FBF8A", "#E5283D"], h: ["#B07CFF", "#B07CFF"], r: ["#F2B84B", "#F2B84B"] };
 const LIVE_NAME = { m: "", b: "บอลลูน ", h: "Hedge ", r: "กู้ " };
 async function renderLive() {
+  if (!currentLivePage()) return;
+  const owner = session, code = session.port;
   const S = dashData && dashData.snapshot, L = S && S.live, empty = $("liveEmpty");
   const badge = $("liveBadge");
   $("secLive").hidden = !(L && L.bars && L.bars.length);       // ซ่อนการ์ดจนกว่า EA 2.30+ จะส่งข้อมูลกราฟ
@@ -6791,11 +6927,13 @@ async function renderLive() {
     empty.hidden = false;
     empty.innerHTML = S ? "ต้องใช้ EA เวอร์ชัน 2.30 ขึ้นไป ถึงจะเห็นกราฟไม้แบบสด<br><small>ดาวน์โหลด EA ล่าสุดได้ที่หน้าสมาชิก</small>" : "ยังไม่มีข้อมูลจาก EA";
     badge.classList.add("off"); badge.lastElementChild.textContent = "ออฟไลน์";
-    $("liveSum").innerHTML = ""; return;
+    pauseLivePaint(); $("liveSum").innerHTML = ""; return;
   }
   const fresh = S.online && Date.now() - S.time < 90000;
   badge.classList.toggle("off", !fresh); badge.lastElementChild.textContent = fbTickAt && Date.now() - fbTickAt < 10000 ? "Realtime" : fresh ? `สด · ${ago(S.time)}` : "ออฟไลน์";
-  try { await loadLWC(); } catch (e) { empty.hidden = false; empty.textContent = "โหลดกราฟไม่ได้ ลองรีเฟรชอีกครั้ง"; return; }
+  if (!canPaintLive()) { pauseLivePaint(); return; }
+  try { await loadLWC(); } catch (e) { if (owner === session && code === session.port && canPaintLive()) { empty.hidden = false; empty.textContent = "โหลดกราฟไม่ได้ ลองรีเฟรชอีกครั้ง"; } return; }
+  if (owner !== session || code !== session.port || !canPaintLive() || dashData.snapshot !== S || S.live !== L) return;
   empty.hidden = true;
   const dg = L.digits || 2, box = $("liveChart");
   if (!liveC) {
@@ -6804,6 +6942,7 @@ async function renderLive() {
       grid: { vertLines: { color: "rgba(110,150,230,.07)" }, horzLines: { color: "rgba(110,150,230,.07)" } },
       rightPriceScale: { borderColor: "rgba(110,150,230,.16)", scaleMargins: { top: .12, bottom: .16 } },
       timeScale: { borderColor: "rgba(110,150,230,.16)", timeVisible: true, secondsVisible: false, rightOffset: 6 },
+      handleScroll: { vertTouchDrag: false, horzTouchDrag: true }, // มือถือ: ปัดขึ้นลงให้เลื่อนหน้าเว็บ ไม่จับอยู่ที่กราฟ
       crosshair: { mode: 0 }, localization: { locale: "en-GB", priceFormatter: v => v.toFixed(dg) }
     });
     liveS = liveC.addCandlestickSeries({ upColor: "#2FBF8A", downColor: "#E5283D", borderVisible: false, wickUpColor: "#2FBF8A", wickDownColor: "#E5283D",
@@ -6812,13 +6951,24 @@ async function renderLive() {
   const bars = liveBars(L.bars, liveTF, L.h1), tb = bars[bars.length - 1];
   const sig = liveTF + "|" + ((dashData.license || {}).code || "");
   // เปลี่ยน TF/พอร์ต หรือข้อมูลชุดใหม่ → วาดใหม่ทั้งหมด · tick ปกติ → อัปเดตเฉพาะแท่งล่าสุดแบบไหลลื่น
-  const smooth = sig === liveSig && liveShown && tb && bars.length >= liveLen && bars.length <= liveLen + 1 && tb.time >= liveShown.time;
-  if (smooth) liveTween(bars[bars.length - 2], tb, dg);
+  const sameBar = (a,b) => !!a && !!b && ["time","open","high","low","close"].every(k => a[k] === b[k]);
+  const append = bars.length === liveLen + 1 && liveShown && tb && tb.time > liveShown.time && bars[bars.length-2]?.time === liveShown.time;
+  const sameTail = bars.length === liveLen && liveShown && tb && liveShown.time === tb.time;
+  const pastUnchanged = (append || sameTail) && bars.slice(0,Math.max(0,liveLen-1)).every((b,i) => sameBar(b,liveBarsCache[i]));
+  const smooth = !liveNeedsFull && sig === liveSig && pastUnchanged;
+  if (smooth) {
+    if (!liveShown || ["time","open","high","low","close"].some(k => liveShown[k] !== tb[k])) liveTween(bars[bars.length - 2], tb, dg);
+  }
   else {
-    cancelAnimationFrame(liveTw); liveEmaS.forEach(x => x.setData([])); liveS.setData(bars); liveShown = tb ? Object.assign({}, tb) : null; liveTickAt = 0;   // ล้างเส้น EMA ก่อน (เวลาแท่งของ TF เก่าค้างแล้วกราฟพัง) liveShown = tb ? Object.assign({}, tb) : null; liveTickAt = 0;
+    cancelAnimationFrame(liveTw); liveTw = 0; liveEmaS.forEach(x => x.setData([])); liveEmaCache = []; liveS.setData(bars); liveShown = tb ? Object.assign({}, tb) : null; liveTickAt = 0; liveNeedsFull = false;   // ล้างเส้น EMA ก่อน (เวลาแท่งของ TF เก่าค้างแล้วกราฟพัง) liveShown = tb ? Object.assign({}, tb) : null; liveTickAt = 0;
     if (sig !== liveSig && box.clientWidth > 0) { liveC.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 90), to: bars.length + 5 }); liveSig = sig; }
   }
-  liveLen = bars.length;
+  liveLen = bars.length; liveBarsCache = bars;
+  if (liveDigits !== dg) {
+    liveDigits = dg;
+    liveS.applyOptions({priceFormat:{type:"price",precision:dg,minMove:1/Math.pow(10,dg)}});
+    liveC.applyOptions({localization:{locale:"en-GB",priceFormatter:v=>v.toFixed(dg)}});
+  }
   try { renderLiveZones(L, box); } catch (e) {}
   try { renderLiveEma(L, Object.assign({}, CFG_DEF, dashData.settings || {}), bars); } catch (e) {}
   // เส้นไม้/ออเดอร์: สร้างใหม่เฉพาะตอนชุดเส้นเปลี่ยน · ระหว่างนั้นแก้แค่ป้าย (กำไร/ขาดทุน) → ไม่กระพริบ
@@ -6847,8 +6997,9 @@ async function renderLive() {
       ${nx && nx.p ? `<div><span>แก้ไม้ถัดไป</span><b>${nx.p.toFixed(dg)} · ${nx.v.toFixed(2)} lot <small class="muted">(อีก ${dist.toFixed(2)})</small></b></div>` : `<div><span>แก้ไม้ถัดไป</span><b class="muted">ไม้แก้ครบแล้ว</b></div>`}</div>`);
   });
   const lk = specs.map(o => o.price + "|" + o.color + "|" + o.lineStyle).join(",");
-  if (lk === liveLinesKey && liveLines.length === specs.length) specs.forEach((o, i) => liveLines[i].applyOptions({ title: o.title }));
+  if (lk === liveLinesKey && liveLines.length === specs.length) specs.forEach((o, i) => { if (liveLineTitles[i] !== o.title) liveLines[i].applyOptions({ title: o.title }); });
   else { liveLines.forEach(l => liveS.removePriceLine(l)); liveLines = specs.map(o => liveS.createPriceLine(o)); liveLinesKey = lk; }
+  liveLineTitles = specs.map(o => o.title);
   const oth = pos.filter(o => (o.k || "m") !== "m");
   if (oth.length) { const pl = oth.reduce((a, o) => a + o.pl, 0); sums.push(`<div class="ls"><div class="h"><span>Hedge / ตะกร้ากู้ · ${oth.length} ไม้</span><span class="${cls(pl)}">${signed(pl)}</span></div><div><span>ล็อตรวม</span><b>${fmt(oth.reduce((a, o) => a + o.v, 0))}</b></div></div>`); }
   $("liveSum").innerHTML = sums.join("") || `<div class="ls">ไม่มี Order ที่เปิดอยู่ · ราคาปัจจุบัน <b>${(+L.bid).toFixed(dg)}</b></div>`;
@@ -6868,7 +7019,7 @@ setInterval(async () => {
   livePollBusy = true;
   try {
     const r = await api("live_ping", { token: session.token, code: L.code });
-    if (owner === session && session.port === L.code && r && r.ok && r.snapshot && dashData && dashData.license && dashData.license.code === L.code) {
+    if (owner === session && currentLivePage() && session.port === L.code && r && r.ok && r.snapshot && dashData && dashData.snapshot && dashData.license && dashData.license.code === L.code) {
       Object.assign(dashData.snapshot, r.snapshot);
       if (fbESKey === L.fbKey && fbLastTick && Date.now() - fbTickAt < 15000) applyTick(fbLastTick, true);   // ราคาจาก Firebase ใหม่กว่า
       renderLive(); renderBaskets(); renderPerp(); renderHdrPx(); renderEaBadge();
@@ -6958,7 +7109,7 @@ function renderBaskets() {
   const S = dashData && dashData.snapshot, body = $("bkBody"); if (!body) return;
   const L = S && S.live, C = Object.assign({}, CFG_DEF, (dashData && dashData.settings) || {});
   $("dashView").classList.toggle("nolive", !(L && L.bars && L.bars.length));
-  if (!S) { body.innerHTML = `<div class="bk-empty">ยังไม่มีข้อมูลจาก EA</div>`; $("bkSum").textContent = ""; return; }
+  if (!S) { paintDisplay(body, `<div class="bk-empty">ยังไม่มีข้อมูลจาก EA</div>`); $("bkSum").textContent = ""; return; }
   const dg = (L && L.digits) || S.digits || 2, f = v => (+v).toFixed(dg);
   const pos = (L && L.pos) || [];
   const html = [];
@@ -7004,7 +7155,7 @@ function renderBaskets() {
   }
   html.push(bkHourly());
   html.push(`<div class="bk-lot">ล็อตเริ่มต้น <b>${esc(C.startLot)}</b> · ไม้แก้คูณ ${esc(C.lotMult)}<button class="btn small" type="button" data-goto-cfg="1">ปรับในตั้งค่า</button></div>`);
-  body.innerHTML = html.join("");
+  paintDisplay(body, html.join(""));
   const nOrd = L ? pos.length : (S.buyCount || 0) + (S.sellCount || 0);
   $("bkSum").textContent = nOrd ? `${nB} ตะกร้า · ${nOrd} ไม้` : "";
 }
@@ -7018,7 +7169,7 @@ function renderHdrPx() {
   el.hidden = !on;
   if (!on) return;
   const dg = L.digits || 2, bid = +L.bid, v = $("hdrPxV");
-  v.textContent = bid.toLocaleString("en-US", { minimumFractionDigits: dg, maximumFractionDigits: dg });
+  putText(v,bid.toLocaleString("en-US", { minimumFractionDigits: dg, maximumFractionDigits: dg }));
   if (hdrLast != null && bid !== hdrLast) { v.className = "v " + (bid > hdrLast ? "up" : "dn"); clearTimeout(renderHdrPx._t); renderHdrPx._t = setTimeout(() => v.className = "v", 1500); }
   hdrLast = bid;
   const Lc = dashData.license || {}, Sn = dashData.snapshot || {};
@@ -7076,7 +7227,7 @@ function fbSync() {
   fbESKey = want; fbTickAt = 0; fbLastTick = null; livePingAt = 0;
   if (!want || !window.EventSource) return;
   const url = L.fbUrl.replace(/\/?$/, "/") + "live/" + want + ".json";
-  fbES = new EventSource(url);
+  try { fbES = new EventSource(url); } catch (e) { fbES = null; return; }
   const stream = fbES, owner = session, code = L.code;
   const on = ev => { if (stream !== fbES || owner !== session || session.port !== code || !dashData || !dashData.license || dashData.license.code !== code) return; try { const m = JSON.parse(ev.data); if (m && m.path === "/" && m.data) applyTick(m.data); else if (m && m.data && m.path) { const k = m.path.replace(/^\//, ""); if (fbLastTick) applyTick(Object.assign({}, fbLastTick, { [k]: m.data })); } } catch (e) {} };
   fbES.addEventListener("put", on); fbES.addEventListener("patch", on);
@@ -7084,11 +7235,15 @@ function fbSync() {
   fbES.onerror = () => {};                                                         // EventSource ต่อใหม่เอง
 }
 setInterval(fbSync, 2000);
-document.addEventListener("visibilitychange", fbSync);
+document.addEventListener("visibilitychange", () => {
+  fbSync();
+  if (document.hidden) pauseLivePaint();
+  else if (currentLivePage()) renderLive();
+});
 
 // โหมดตัวอย่าง: จำลองราคาสดทุกวินาที ให้เห็นการเคลื่อนไหวแบบเรียลไทม์
 setInterval(() => {
-  if (API_URL || curPage !== "port" || document.hidden) return;
+  if (API_URL || !currentLivePage()) return;
   const S = dashData && dashData.snapshot, L = S && S.live; if (!L || !L.bid) return;
   const px = +(L.bid + (Math.random() - .5) * 0.6).toFixed(2), ask = +(px + 0.16).toFixed(2);
   const pos = (L.pos || []).map(o => Object.assign({}, o, { pl: +((o.s > 0 ? px - o.p : o.p - ask) * o.v * 100).toFixed(2) }));
@@ -7133,7 +7288,7 @@ document.querySelectorAll(".pp-tabs button").forEach(b => b.addEventListener("cl
 }));
 function renderPerp() {
   const S = dashData && dashData.snapshot, L = S && S.live, tk = $("ppTicker"); if (!tk) return;
-  if (!L || !L.bid) { tk.innerHTML = ""; $("ppTable").innerHTML = ""; return; }
+  if (!L || !L.bid) { paintDisplay(tk,""); paintDisplay($("ppTable"),""); return; }
   const dg = L.digits || 2, f = v => (+v).toLocaleString("en-US", { minimumFractionDigits: dg, maximumFractionDigits: dg });
   const bid = +L.bid, nowS = Date.now() / 1000, bars = L.bars || [];
   const day = bars.filter(b => b[0] >= nowS - 86400);
@@ -7142,29 +7297,29 @@ function renderPerp() {
   const dir = ppLast == null ? (ch >= 0 ? "up" : "dn") : bid > ppLast ? "up" : bid < ppLast ? "dn" : (tk.querySelector(".pp-px") || {}).className && /dn/.test(tk.querySelector(".pp-px").className) ? "dn" : "up";
   ppLast = bid;
   const Lc = dashData.license || {}, sym = S.symbol || "XAUUSD";
-  tk.innerHTML = `<div class="pp-sym"><span class="ic">Au</span><span><b>${esc(sym)}</b><small>${esc(S.broker || "")}${(S.account || Lc.account) ? " · #" + esc(S.account || Lc.account) : ""}</small></span></div>
+  paintDisplay(tk, `<div class="pp-sym"><span class="ic">Au</span><span><b>${esc(sym)}</b><small>${esc(S.broker || "")}${(S.account || Lc.account) ? " · #" + esc(S.account || Lc.account) : ""}</small></span></div>
     <div class="pp-px ${dir}">${f(bid)}</div>
     <div class="pp-st ch"><span>24h Change</span><b class="${cls(ch)}">${ref ? `${ch >= 0 ? "+" : ""}${ch.toFixed(2)} (${pc >= 0 ? "+" : ""}${pc.toFixed(2)}%)` : "–"}</b></div>
     <div class="pp-st hl"><span>24h High</span><b>${hi ? f(hi) : "–"}</b></div>
     <div class="pp-st hl"><span>24h Low</span><b>${lo ? f(lo) : "–"}</b></div>
     <div class="pp-st sp"><span>Spread</span><b>${S.spread != null ? esc(S.spread) : "–"}</b></div>
-    <div class="pp-st"><span>Server</span><b>${esc(S.server || "–")}</b></div>`;
+    <div class="pp-st"><span>Server</span><b>${esc(S.server || "–")}</b></div>`);
   const pos = (L.pos || []).slice().sort((a, b) => (b.s - a.s) || (b.s > 0 ? b.p - a.p : a.p - b.p)), pend = L.pend || [];
   $("ppNPos").textContent = pos.length; $("ppNOrd").textContent = pend.length;
   const tot = pos.reduce((a, o) => a + +o.pl, 0), lots = pos.reduce((a, o) => a + +o.v, 0);
   $("ppTot").innerHTML = pos.length ? `uPnL <b class="${cls(tot)}">${signed(tot)}</b> · ${fmt(lots)} lot` : "";
   const KN = { m: "", b: "Balloon", h: "Hedge", r: "Recovery", x: "X", u: "กดมือ" };
   if (ppTab === "pos") {
-    $("ppTable").innerHTML = !pos.length ? `<div class="pp-empty">ไม่มีตำแหน่งที่เปิดอยู่</div>` : `<table><thead><tr><th>Symbol</th><th>Size</th><th>Entry</th><th class="hide-m">Mark</th><th>PnL</th><th class="hide-m">Move</th></tr></thead><tbody>${pos.map(o => {
+    paintDisplay($("ppTable"), !pos.length ? `<div class="pp-empty">ไม่มีตำแหน่งที่เปิดอยู่</div>` : `<table><thead><tr><th>Symbol</th><th>Size</th><th>Entry</th><th class="hide-m">Mark</th><th>PnL</th><th class="hide-m">Move</th></tr></thead><tbody>${pos.map(o => {
       const mark = o.s > 0 ? bid : +L.ask, mv = (mark - o.p) * o.s, k = o.k || "m";
       return `<tr><td><span class="sym ${o.s > 0 ? "" : "s"}"><i></i><span><b>${esc(sym)}</b><small class="${o.s > 0 ? "lg" : "sh"}">${o.s > 0 ? "Buy" : "Sell"}${KN[k] ? " · " + KN[k] : ""}</small></span></span></td>
         <td class="${o.s > 0 ? "lg" : "sh"}">${(+o.v).toFixed(2)}</td><td>${f(o.p)}</td><td class="hide-m">${f(mark)}</td>
         <td class="${cls(o.pl)}">${signed(+o.pl)}</td><td class="hide-m ${cls(mv)}">${mv >= 0 ? "+" : ""}${mv.toFixed(2)}</td></tr>`;
-    }).join("")}</tbody></table>`;
+    }).join("")}</tbody></table>`);
   } else {
-    $("ppTable").innerHTML = !pend.length ? `<div class="pp-empty">ไม่มีออเดอร์รอเข้า</div>` : `<table><thead><tr><th>Symbol</th><th>Type</th><th>Size</th><th>Price</th><th>Distance</th></tr></thead><tbody>${pend.map(o =>
+    paintDisplay($("ppTable"), !pend.length ? `<div class="pp-empty">ไม่มีออเดอร์รอเข้า</div>` : `<table><thead><tr><th>Symbol</th><th>Type</th><th>Size</th><th>Price</th><th>Distance</th></tr></thead><tbody>${pend.map(o =>
       `<tr><td><span class="sym ${o.s > 0 ? "" : "s"}"><i></i><span><b>${esc(sym)}</b><small class="${o.s > 0 ? "lg" : "sh"}">${o.s > 0 ? "Buy" : "Sell"}</small></span></span></td>
-        <td>${o.t === "limit" ? "Limit" : "Stop"}</td><td>${(+o.v).toFixed(2)}</td><td>${f(o.p)}</td><td>${Math.abs(+o.p - bid).toFixed(2)}</td></tr>`).join("")}</tbody></table>`;
+        <td>${o.t === "limit" ? "Limit" : "Stop"}</td><td>${(+o.v).toFixed(2)}</td><td>${f(o.p)}</td><td>${Math.abs(+o.p - bid).toFixed(2)}</td></tr>`).join("")}</tbody></table>`);
   }
 }
 </script>
@@ -7304,13 +7459,19 @@ function renderPerp() {
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
     return !!document.querySelector("dialog[open]");
   };
+  let checking = false, lastScroll = 0;
+  window.addEventListener("scroll", () => { lastScroll = Date.now(); }, {passive:true});
   const check = async () => {
+    if (checking || document.hidden) return;
+    checking = true;
+    try {
     if (!pending) {
       const t = await tag(); if (!t) return;
       if (base === null) { base = t; return; }
       if (t !== base) pending = true;
     }
-    if (pending && !busy()) location.reload();
+    if (pending && !busy() && Date.now()-lastScroll > 1000 && !meBusy && !livePollBusy) location.reload();
+    } finally { checking = false; }
   };
   setInterval(check, 120000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
