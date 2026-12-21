@@ -2243,6 +2243,29 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
 #dashView .num,#dashView .pp-px,#dashView .hdr-px{font-variant-numeric:tabular-nums}
 #dashView .port-tabs,#dashView .pp-table,#dashView .bk-tbl-wrap,#dashView .bk-hr-list{overscroll-behavior-x:contain}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}
+/* AI Trading -- scoped to new page. No new animations or background layers. */
+#dashView[data-pg="ai"] > [data-pages]:not([data-pages~="ai"]){display:none!important}
+.ai-page{padding:20px;display:grid;gap:16px;min-width:0;margin-bottom:16px}
+.ai-page h2,.ai-page h3,.ai-page p{margin:0}.ai-page h2{font-size:22px}.ai-page h3{font-size:16px}.ai-page p,.ai-page small{color:var(--muted);line-height:1.55}
+.ai-head{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ai-pill{color:#e9c46a;background:rgba(233,196,106,.10);border:1px solid rgba(233,196,106,.28);padding:5px 10px;border-radius:18px;font-size:12px}
+.ai-warning{color:#f0d497;border:1px solid rgba(233,196,106,.25);background:rgba(233,196,106,.07);border-radius:12px;padding:12px;font-size:13px;line-height:1.65}
+.ai-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.ai-metrics>div{border:1px solid rgba(140,178,220,.15);background:rgba(14,23,38,.45);border-radius:12px;padding:13px;display:grid;gap:6px}
+.ai-metrics strong{font-size:20px;color:var(--text);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ai-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:5px;border:1px solid rgba(140,178,220,.15);border-radius:14px}
+.ai-tabs button{border:0;background:none;color:var(--muted);font:inherit;border-radius:10px;padding:9px 3px;cursor:pointer}
+.ai-tabs button.on{color:#ffe8ad;background:rgba(233,196,106,.14)}
+.ai-body{display:grid;gap:11px;padding:14px;border:1px solid rgba(140,178,220,.13);border-radius:12px}
+.ai-body[hidden]{display:none!important}
+.ai-body .btn{justify-self:start}
+.ai-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ai-footer>small{flex:1;min-width:130px}
+.ai-form{display:grid;gap:13px}.ai-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ai-fields label{display:grid;gap:5px;min-width:0;font-size:13px}.ai-wide{grid-column:1/-1}.ai-fields input{width:100%;min-width:0;padding:11px;border:1px solid rgba(140,178,220,.23);background:rgba(10,17,28,.65);color:var(--text);border-radius:9px;font:inherit}
+.ai-check{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.5}.ai-check input{flex:none;margin-top:4px}
+#aiSetupMessage{overflow-wrap:anywhere}.ai-page button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:560px){.ai-page{padding:13px}.ai-fields{grid-template-columns:1fr}.ai-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-tabs button{font-size:12px}.rail a[data-pg="ai"]{font-size:9px}}
+@media(min-width:821px) and (max-height:740px){.rail{max-height:calc(100dvh - 106px);overflow-y:auto}}
+
 </style>
 </head>
 <body>
@@ -2292,6 +2315,7 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
   <a href="#" data-pg="port"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>EA Ports</a>
   <a href="#" data-pg="profit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20V10"/><path d="M12 20V4"/><path d="M18 20v-7"/></svg>กำไร</a>
   <a href="#" data-pg="rank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v7a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4M12 14v5m-4 2h8"/></svg>Rank</a>
+  <a href="#" data-pg="ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15l3-6 3 6m-5-2h4m3-4v6M9 2v2m6-2v2M9 20v2m6-2v2"/></svg>AI Trading</a>
   <a href="#" data-pg="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8l4 3 4-6 4 6 4-3-2 10H6z"/></svg>แพ็กเกจ</a>
   <a href="#" data-pg="cfg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>ตั้งค่า</a>
   <a href="#" data-pg="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>ติดตั้ง</a>
@@ -2397,13 +2421,47 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
     </div>
     <p id="pgSub">ดูพอร์ต Order ที่เปิดอยู่ และกำไรแบบสด ตั้งค่าข่าวและเวลาเทรดได้เอง ข้อมูลอัปเดตอัตโนมัติ</p>
   </div>
-  <div class="port-tabs" id="portTabs" data-pages="port profit cfg plan"></div>
+  <div class="port-tabs" id="portTabs" data-pages="port profit cfg plan ai setup"></div>
   <div class="digit-notice" id="digitNotice" role="note" data-pages="port">
     <span class="dn-ico" aria-hidden="true">!</span>
     <span class="dn-text" id="digitText">ถ้าโบรกเกอร์ของคุณแสดงราคาทอง<b>ทศนิยม 3 ตำแหน่ง</b> (เช่น 4161.085) กรุณาแจ้งแอดมินก่อนเริ่มใช้งาน เพื่อตั้งค่าให้เหมาะกับโบรก</span>
     <a class="btn small dn-line" href="https://lin.ee/6dAnbt1d" target="_blank" rel="noopener">แจ้งแอดมินทาง LINE</a>
   </div>
   <div class="upd-notice" id="eaUpd" data-pages="port all" hidden></div>
+
+<section class="card ai-page" id="secAI" data-pages="ai">
+  <div class="ai-head"><div><h2>AI Trading</h2><p>ข้อมูลจาก MT5 และ OpenAI ของพอร์ตนี้เท่านั้น</p></div><span class="ai-pill" id="aiConnection">ยังไม่ได้เชื่อมต่อ</span></div>
+  <div class="ai-warning"><b>โหมดเตรียมระบบเงินจริง</b> · การส่งคำสั่งถูกล็อกจนกว่าจะผ่านการทดสอบ MT5 ไม่มีการเปิดหรือปิดออเดอร์โดย AI ในเวอร์ชันนี้</div>
+  <div class="ai-metrics">
+    <div><small>Balance</small><strong id="aiBalance">—</strong></div>
+    <div><small>Equity</small><strong id="aiEquity">—</strong></div>
+    <div><small>ออเดอร์เปิด</small><strong id="aiOpen">—</strong></div>
+    <div><small>สัญญาณ AI ล่าสุด</small><strong id="aiSignal">—</strong></div>
+  </div>
+  <div class="ai-tabs" role="tablist" aria-label="ระบบ AI">
+    <button type="button" class="on" data-ai-tab="advisor" role="tab" aria-selected="true">Advisor</button><button type="button" data-ai-tab="auto" role="tab" aria-selected="false">Auto</button><button type="button" data-ai-tab="backtest" role="tab" aria-selected="false">Backtest</button><button type="button" data-ai-tab="learning" role="tab" aria-selected="false">Learning</button>
+  </div>
+  <div class="ai-body" data-ai-body="advisor">
+    <div class="ai-head"><h3>วิเคราะห์กราฟ M15</h3><small id="aiAnalysisAt">ยังไม่มีผลวิเคราะห์</small></div>
+    <p id="aiSummary">เชื่อมต่อ AI Trading ในหน้าติดตั้งก่อนเริ่มวิเคราะห์</p>
+    <h3>คุณภาพจังหวะเข้า</h3><p id="aiQuality">—</p>
+    <h3>ข้อจำกัดของข้อมูล</h3><p id="aiLimits">—</p>
+    <button type="button" class="btn primary" id="aiAnalyze" disabled>ขอวิเคราะห์</button>
+  </div>
+  <div class="ai-body" data-ai-body="auto" hidden>
+    <h3>วิเคราะห์อัตโนมัติ</h3><p id="aiAutoState">ยังไม่เชื่อมต่อ</p>
+    <div class="ai-metrics"><div><small>เพดานความเสี่ยงต่อไม้ (ตั้งไว้)</small><strong id="aiRisk">—</strong></div><div><small>เพดานขาดทุนต่อวัน (ตั้งไว้)</small><strong id="aiDaily">—</strong></div></div>
+    <p>เพดานนี้เป็นค่าที่เตรียมไว้ ยังไม่มีตัวส่งคำสั่งและยังไม่ถูกบังคับใช้กับการเทรดจริง</p>
+  </div>
+  <div class="ai-body" data-ai-body="backtest" hidden>
+    <h3>MT5 Strategy Tester</h3><p>ยังไม่ได้เชื่อม Strategy Tester สำหรับระบบ AI อิสระ จึงไม่มีผลกำไรย้อนหลังจริงแสดงในขณะนี้</p>
+  </div>
+  <div class="ai-body" data-ai-body="learning" hidden>
+    <h3>เรียนรู้จากข้อมูลพอร์ตของคุณ</h3><div class="ai-metrics"><div><small>สัญญาณที่บันทึก</small><strong id="aiLearnN">—</strong></div><div><small>ตรวจสอบทิศทางแล้ว</small><strong id="aiLearnE">—</strong></div><div><small>ทิศทางถูกต้อง</small><strong id="aiLearnC">—</strong></div></div>
+    <p>เปรียบเทียบทิศทางกับแท่ง M15 ถัดไปที่ปิดแล้ว ใช้เป็นข้อมูลประกอบการวิเคราะห์ครั้งต่อไป ไม่ใช่ผลกำไรจริงหรือการฝึกโมเดลใหม่</p>
+  </div>
+  <div class="ai-footer"><small id="aiFresh">—</small><button type="button" class="btn small" id="aiRefresh">อัปเดตสถานะ</button><button type="button" class="btn small" id="aiGoSetup">ตั้งค่าการเชื่อมต่อ</button></div>
+</section>
 
   <section class="card rank-page" id="secRank" data-pages="rank">
     <div class="rank-hero">
@@ -2526,8 +2584,30 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
       <button type="button" data-ea="gm" role="radio"><b>SG GM</b><small>แก้ไม้ตามระยะ · ตั้งค่าได้ครบ</small></button>
       <button type="button" data-ea="km" role="radio"><b>SG KM</b><small>เข้าไม้ที่โซน Key Level · แก้ไม้ที่โซนถัดไป</small></button>
     </div>
+    <button type="button" class="btn" id="aiSetupOpen" style="margin-top:10px;width:100%">AI Trading · เชื่อมต่อระบบแยก</button>
     <small class="muted ea-card-n">ปุ่มดาวน์โหลดในกล่องติดตั้ง EA ด้านล่างจะเปลี่ยนตาม EA ที่เลือก</small>
   </section>
+<section class="card ai-page" id="secAISetup" data-pages="setup">
+  <div class="ai-head"><div><h2>ติดตั้ง AI Trading</h2><p>ระบบใหม่ แยกจาก SG GM และ SG KM</p></div><span class="ai-pill" id="aiSetupState">ยังไม่ได้เชื่อมต่อ</span></div>
+  <div class="ai-warning">ใช้พอร์ตใหม่และบัญชี MT5 ที่ไม่ผูกกับ EA เดิม · ต้องมี Agent V1.16 และเครื่อง MT5 แยก · ยังไม่ส่งคำสั่งเงินจริง</div>
+  <form id="aiSetupForm" class="ai-form" autocomplete="off">
+    <div class="ai-fields">
+      <label>เลขบัญชี MT5<input type="text" id="aiLogin" inputmode="numeric" autocomplete="off" placeholder="เลขบัญชี" required maxlength="20"></label>
+      <label>เซิร์ฟเวอร์โบรกเกอร์<input type="text" id="aiServer" placeholder="ชื่อ Server ใน MT5" required maxlength="80"></label>
+      <label>สัญลักษณ์<input type="text" id="aiSymbol" placeholder="เช่น XAUUSDm" maxlength="32" required></label>
+      <label>Investor password MT5 (อ่านอย่างเดียว)<input type="password" id="aiPassword" autocomplete="new-password" required maxlength="250" placeholder="ใช้ Investor password เท่านั้น"></label>
+      <label class="ai-wide">OpenAI API key<input type="password" id="aiKey" autocomplete="new-password" placeholder="sk-…" required maxlength="515" spellcheck="false"></label>
+      <label>เพดานขาดทุนต่อไม้ (%)<input type="number" id="aiRiskIn" min="0.01" max="2" step="0.01" placeholder="กำหนดเอง" required></label>
+      <label>เพดานขาดทุนต่อวัน (%)<input type="number" id="aiDailyIn" min="0.01" max="5" step="0.01" placeholder="กำหนดเอง" required></label>
+    </div>
+    <label class="ai-check"><input type="checkbox" id="aiAutoIn"> วิเคราะห์อัตโนมัติทุก 30 นาที (ใช้โควตา API ของคุณ)</label>
+    <label class="ai-check"><input type="checkbox" id="aiConsent" required> ยินยอมให้ Agent เชื่อมต่อบัญชี MT5 และส่งข้อมูลแท่งราคาและสถิติทิศทางของพอร์ตนี้ไปยัง OpenAI โดยไม่ส่งรหัสบัญชีหรือรหัสผ่าน MT5</label>
+    <small>API key และรหัสผ่าน MT5 จะเข้ารหัสในเบราว์เซอร์ก่อนส่งไปยัง Agent · OpenAI คิดค่าบริการ API แยกจาก ChatGPT</small>
+    <div class="ai-footer"><button type="submit" class="btn primary" id="aiConnect" disabled>เชื่อมต่อ AI Trading</button><button type="button" class="btn" id="aiDisconnect" hidden>ยกเลิกการเชื่อมต่อ</button><button type="button" class="btn" id="aiOpenPage">เปิดหน้า AI Trading</button></div>
+    <p id="aiSetupMessage" role="status"></p>
+  </form>
+</section>
+
   <details class="setup hl" id="setupBox" data-pages="setup">
     <summary><span class="hl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span class="hl-t"><b>ติดตั้ง EA และเชื่อมต่อ MT5</b><small>ดาวน์โหลด EA แล้วใส่โค้ดของคุณ ใช้เวลาไม่ถึง 5 นาที</small></span><span class="spacer"></span><span class="hint">ดูวิธีติดตั้ง</span></summary>
     <div class="setup-body">
@@ -3519,6 +3599,7 @@ $("adminForm").addEventListener("submit", async e => {
 });
 
 function logout(msg) {
+  aiReset();
   rankClear();
   clearInterval(fastTimer);
   clearInterval(timer);
@@ -3626,6 +3707,7 @@ async function prefetchPort(code) {
 /* ---- สลับพอร์ตทันที ---- */
 function switchPort(code) {
   if (!code || code === session.port) return;
+  aiReset();
   hostEditing = false; delete $("hostForm").dataset.filled;
   session.port = code; store.set("gs_port", code);
   pauseLivePaint(); fbSync();
@@ -3862,6 +3944,7 @@ function renderHedge(S, fl) {
 }
 const ordTxt = n => n + (n === 1 ? " Order" : " Orders");
 function renderDash() {
+  if (aiVisible()) aiLoad();
   if (curPage === "rank") rankFillTargets();
   renderDigitNotice();
   renderHost();
@@ -5112,8 +5195,117 @@ $('memberPortDlg').addEventListener('close',()=>{memberPortSeq++;memberPortData=
 
 
 
-const PAGES = { all: "All Ports", port: "EA Ports", profit: "กำไร", rank: "Rank", plan: "แพ็กเกจ", cfg: "ตั้งค่า EA", setup: "ติดตั้ง" };
+// AI Trading state is in memory only; never cache keys or private analysis in localStorage.
+let aiCtx=null,aiSeq=0,aiData=null,aiAt=0,aiFlight=false,aiMutating=false,aiFormTouched=false;
+const aiVisible=()=>curPage==="ai"||curPage==="setup";
+function aiReset(){
+  aiSeq++;aiCtx=null;aiData=null;aiAt=0;aiFlight=false;aiMutating=false;aiFormTouched=false;
+  $("aiSetupForm").reset();aiPaint();
+}
+function aiClearSecrets(){$("aiKey").value="";$("aiPassword").value="";}
+function aiContext(){
+  const L=dashData&&dashData.license;
+  if(session.mode!=="user"||!L||L.code!==session.port)return null;
+  return {owner:session,code:L.code};
+}
+function aiCurrent(c){return c&&session===c.owner&&session.port===c.code&&aiVisible();}
+const aiLabels={blocked:"พอร์ตไม่พร้อมใช้งาน / ตรวจแพ็กเกจและ EA เดิม",ok:"เชื่อม MT5 และ OpenAI แล้ว",terminal_missing:"รอแอดมินเตรียม MT5 แยก",mt5_error:"ตรวจการเชื่อม MT5, Investor password และปิด Algo Trading",account_mismatch:"บัญชีหรือ Terminal ไม่ตรง",no_data:"เชื่อมบัญชีแล้ว แต่ยังไม่มีกราฟล่าสุด",key_error:"ตรวจสอบ API key / ข้อมูลเข้ารหัส",api_error:"OpenAI ตอบไม่สำเร็จ",rate_limit:"OpenAI จำกัดโควตา",internal_error:"Agent วิเคราะห์ไม่สำเร็จ"};
+function aiPaint(){
+  const d=aiData,r=d&&d.result,a=r&&r.analysis,acc=r&&r.account,learn=r&&r.learning;
+  const label=!API_URL?"โหมดตัวอย่าง · ไม่ส่งข้อมูล":!d?(aiFlight?"กำลังโหลดสถานะ…":"เลือกพอร์ตแล้วเชื่อมต่อ"):!d.ok?(d.busy?"หลังบ้านไม่ว่าง":"หลังบ้าน AI ยังไม่พร้อม"):!d.configured?"ยังไม่ได้เชื่อมต่อ":d.busy?"Agent กำลังวิเคราะห์":d.queued?"รอ Agent รับงาน":!d.agentOnline?"Agent AI ยังไม่ออนไลน์":(r?aiLabels[r.state]||"รอผลวิเคราะห์":"รอผลจาก Agent");
+  $("aiConnection").textContent=label;$("aiSetupState").textContent=label;
+  const metric=(id,value,suffix="")=>{$(id).textContent=typeof value==="number"&&Number.isFinite(value)?fmt(value)+suffix:"—";};
+  const cur=acc&&acc.currency?" "+acc.currency:"";
+  metric("aiBalance",acc&&acc.balance,cur);metric("aiEquity",acc&&acc.equity,cur);metric("aiOpen",acc&&acc.open);
+  $("aiSignal").textContent=a?a.signal:"—";
+  $("aiSignal").style.color=a&&a.signal==="BUY"?"#49d2aa":a&&a.signal==="SELL"?"#ff8091":"";
+  $("aiSummary").textContent=a?a.summary:(d&&d.configured?"รอผลวิเคราะห์จริงจาก Agent":"เชื่อมต่อ AI Trading ในหน้าติดตั้งก่อนเริ่มวิเคราะห์");
+  $("aiQuality").textContent=a?a.entryQuality:"—";$("aiLimits").textContent=a?a.limitations:"—";
+  $("aiAnalysisAt").textContent=a&&a.bar?"แท่ง M15 "+new Date(a.bar*1000).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"}):"ยังไม่มีผลวิเคราะห์";
+  $("aiAutoState").textContent=d&&d.configured?(d.auto?"เปิดวิเคราะห์อัตโนมัติทุก 30 นาที · ไม่ส่งออเดอร์":"วิเคราะห์ตามคำขอ · ไม่ส่งออเดอร์"):"ยังไม่เชื่อมต่อ";
+  metric("aiRisk",d&&d.configured?d.risk:null,"%");metric("aiDaily",d&&d.configured?d.daily:null,"%");
+  metric("aiLearnN",learn&&learn.signals);metric("aiLearnE",learn&&learn.evaluated);metric("aiLearnC",learn&&learn.correct);
+  $("aiFresh").textContent=r&&r.at?"ผลจาก Agent "+new Date(r.at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"}):"ยังไม่มีข้อมูลจากบัญชี MT5";
+  $("aiConnect").disabled=!(API_URL&&d&&d.ok&&d.pubKey&&!aiMutating&&aiContext());
+  $("aiDisconnect").hidden=!(d&&d.configured);$("aiDisconnect").disabled=aiMutating;
+  $("aiAnalyze").disabled=!(d&&d.configured&&d.agentOnline&&!d.busy&&!d.queued&&!aiMutating&&Date.now()>=(d.next||0));
+  $("aiRefresh").disabled=aiFlight||aiMutating;
+}
+async function aiLoad(force=false){
+  if(!aiVisible())return;
+  const c=aiContext();
+  if(!c){if(aiCtx)aiReset();return;}
+  if(!aiCtx||aiCtx.owner!==c.owner||aiCtx.code!==c.code){aiReset();aiCtx=c;}
+  if(aiMutating||aiFlight||(!force&&Date.now()-aiAt<60000))return;
+  if(!API_URL){aiPaint();return;}
+  const seq=++aiSeq;aiFlight=true;aiPaint();
+  const r=await api("ai_status",{token:c.owner.token,code:c.code});
+  if(seq!==aiSeq)return;
+  aiFlight=false;
+  if(!aiCurrent(c))return;
+  aiData=r;aiAt=Date.now();
+  if(r.ok&&!aiFormTouched){
+    $("aiLogin").value=r.login||"";$("aiServer").value=r.server||"";$("aiSymbol").value=r.symbol||"";
+    $("aiRiskIn").value=r.risk||"";$("aiDailyIn").value=r.daily||"";$("aiAutoIn").checked=!!r.auto;
+  }
+  aiPaint();
+}
+async function aiSeal(code,pem,values){
+  const der=Uint8Array.from(atob(pem.replace(/-----[^-]+-----/g,"").replace(/\s+/g,"")),c=>c.charCodeAt(0));
+  const pub=await crypto.subtle.importKey("spki",der,{name:"RSA-OAEP",hash:"SHA-256"},false,["encrypt"]);
+  const aes=await crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt"]);
+  const iv=crypto.getRandomValues(new Uint8Array(12)),enc=new TextEncoder();
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode("gs-ai:"+code)},aes,enc.encode(JSON.stringify(values)));
+  const wrap=await crypto.subtle.encrypt({name:"RSA-OAEP"},pub,await crypto.subtle.exportKey("raw",aes));
+  const b64=x=>btoa(Array.from(new Uint8Array(x),b=>String.fromCharCode(b)).join(""));
+  return {v:1,wrap:b64(wrap),iv:b64(iv),ct:b64(ct)};
+}
+$("aiSetupForm").addEventListener("input",()=>{aiFormTouched=true;});
+$("aiSetupForm").addEventListener("submit",async e=>{
+  e.preventDefault();const c=aiContext(),d=aiData;
+  if(!c||!d||!d.ok||!d.pubKey||aiMutating)return;
+  let key=$("aiKey").value.trim(),password=$("aiPassword").value;
+  if(!/^sk-[A-Za-z0-9_-]{12,512}$/.test(key)){ $("aiSetupMessage").textContent="รูปแบบ OpenAI API key ไม่ถูกต้อง";return;}
+  const risk=Number($("aiRiskIn").value),daily=Number($("aiDailyIn").value);
+  if(!(risk>0&&risk<=2&&daily>=risk&&daily<=5)){$("aiSetupMessage").textContent="ตรวจสอบเพดานความเสี่ยง";return;}
+  if(!$("aiConsent").checked)return;
+  const seq=++aiSeq;aiMutating=true;aiFlight=false;aiPaint();$("aiSetupMessage").textContent="กำลังเข้ารหัส…";
+  const payload={token:c.owner.token,code:c.code,login:$("aiLogin").value.trim(),server:$("aiServer").value.trim(),symbol:$("aiSymbol").value.trim(),risk,daily,auto:$("aiAutoIn").checked,consent:true};
+  try{payload.sealed=await aiSeal(c.code,d.pubKey,{apiKey:key,password});}
+  catch(err){if(seq===aiSeq)$("aiSetupMessage").textContent="เข้ารหัสไม่ได้ กรุณาเปิดผ่าน HTTPS และตรวจสอบกุญแจของ Agent";return;}
+  finally{key="";password="";if(seq===aiSeq){aiClearSecrets();aiMutating=false;aiPaint();}}
+  if(seq!==aiSeq||!aiCurrent(c))return;
+  aiMutating=true;aiPaint();
+  const r=await api("ai_config",payload);
+  if(seq!==aiSeq||!aiCurrent(c))return;
+  aiMutating=false;if(r.ok){aiData=r;aiAt=Date.now();aiFormTouched=false;}
+  $("aiSetupMessage").textContent=r.ok?"บันทึกข้อมูลเข้ารหัสแล้ว รอ Agent ยืนยัน MT5 และ OpenAI":"เชื่อมต่อไม่ได้: "+(r.error||"โปรดลองใหม่");
+  aiPaint();
+});
+async function aiAction(action,extra){
+  const c=aiContext();if(!c||aiMutating)return;
+  const seq=++aiSeq;aiMutating=true;aiFlight=false;aiPaint();
+  const r=await api(action,{token:c.owner.token,code:c.code,...extra});
+  if(seq!==aiSeq||!aiCurrent(c))return;
+  aiMutating=false;
+  if(r.ok){aiData=r;aiAt=Date.now();if(extra&&extra.disable){$("aiSetupForm").reset();aiFormTouched=false;}}
+  toast(r.ok?(extra&&extra.disable?"ยกเลิกการเชื่อมต่อแล้ว":"ส่งคำขอวิเคราะห์แล้ว"):(r.error||"เกิดข้อผิดพลาด"));
+  aiPaint();
+}
+$("aiDisconnect").addEventListener("click",()=>{if(confirm("ยกเลิกการเชื่อมต่อ AI และลบข้อมูลเข้ารหัสในระบบ? ประวัติการเรียนรู้ภายใน VPS จะยังคงอยู่ และแอดมินต้องออกจากบัญชี MT5 แยกเอง"))aiAction("ai_config",{disable:true});});
+$("aiAnalyze").addEventListener("click",()=>aiAction("ai_request",{}));
+$("aiRefresh").addEventListener("click",()=>aiLoad(true));
+$("aiGoSetup").addEventListener("click",()=>setPage("setup",{open:"secAISetup"}));
+$("aiOpenPage").addEventListener("click",()=>setPage("ai"));
+$("aiSetupOpen").addEventListener("click",()=>setPage("setup",{open:"secAISetup"}));
+document.querySelectorAll("[data-ai-tab]").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("[data-ai-tab]").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-selected",String(on));});
+  document.querySelectorAll("[data-ai-body]").forEach(x=>x.hidden=x.dataset.aiBody!==b.dataset.aiTab);
+}));
+
+const PAGES = { all: "All Ports", port: "EA Ports", profit: "กำไร", rank: "Rank", ai: "AI Trading", plan: "แพ็กเกจ", cfg: "ตั้งค่า EA", setup: "ติดตั้ง" };
 const PAGE_SUB = {
+  ai: "วิเคราะห์ข้อมูล MT5 ของคุณด้วย OpenAI · ระบบแยกจาก SG GM และ SG KM",
   rank: "จัดอันดับกำไรปิดจริง 7 วัน และเลือกชุดค่าที่ตรงกับพอร์ตของคุณ",
   all: "ภาพรวมทุกพอร์ตของคุณ แตะพอร์ตเพื่อดูรายละเอียด",
   port: "กราฟสด ไม้ที่เปิดอยู่ และสถานะ EA ของพอร์ตนี้",
@@ -5130,10 +5322,13 @@ function pageTitle() {
 }
 function setPage(pg, opts = {}) {
   if (!PAGES[pg]) pg = "port";
+  if (pg !== "setup") aiClearSecrets();
+  if (curPage !== pg) { aiSeq++; aiFlight=false; aiMutating=false; }
   curPage = pg; store.set("gs_page", pg);
   $("dashView").dataset.pg = pg;
   document.querySelectorAll(".rail a[data-pg]").forEach(a => a.classList.toggle("active", a.dataset.pg === pg && !a.dataset.open));
   pageTitle(); renderEaUpd();
+  if (aiVisible()) aiLoad(true);
   if (pg === "rank") rankLoad().finally(()=>{if(curPage==="rank")memberRankLoad();});
   if (opts.open) { const t = $(opts.open); if (t) { if (t.tagName === "DETAILS") t.open = true; setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 30); } }
   else if (!opts.keepScroll) window.scrollTo({ top: 0 });
