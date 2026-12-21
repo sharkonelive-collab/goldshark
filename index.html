@@ -5287,7 +5287,7 @@ function aiTradeText(t){
 }
 $("aiPortOpen").addEventListener("click",()=>setPage("ai"));
 /* ===== พอร์ตที่ใช้ AI Trading: ป้อนข้อมูลจาก Agent เข้าโครงเดิมของหน้า EA Ports (สถานะ / กราฟ / Positions) ===== */
-let aiLabelNow="",aiDashSig="",aiMark={};
+let aiLabelNow="",aiDashSig="",aiMark={},aiSnap=null;
 try{aiMark=JSON.parse(store.get("gs_ai_ports")||"{}")||{};}catch(e){aiMark={};}
 function aiPortOn(){const d=aiData,L=dashData&&dashData.license;return !!(d&&d.ok&&d.configured&&aiCtx&&L&&aiCtx.code===L.code&&session&&session.port===L.code);}
 function aiWorking(d){const r=d&&d.result;return !!(d&&d.ok&&d.configured&&d.auto&&d.agentOnline&&(!r||r.state==="ok"));}
@@ -5299,19 +5299,22 @@ function aiInject(){
   const d=aiData,r=d.result||{},acc=r.account||{},ch=r.chart,tr=r.trade||{};
   const pos=(Array.isArray(tr.positions)?tr.positions:[]).filter(q=>q&&typeof q.open==="number"&&q.open>0)
     .map(q=>({s:q.side==="BUY"?1:-1,k:"m",p:q.open,v:+q.lot||0,pl:+q.pl||0,sl:+q.sl||0,tp:+q.tp||0}));
+  const skey=[aiCtx.code,r.at,r.state,tr.at||0,pos.length,ch&&ch.bars?ch.bars.length:0,ch&&ch.ob?ch.ob.length:0,d.login].join("|");
+  if(aiSnap&&aiSnap._k===skey){aiSnap.online=aiWorking(d);aiSnap.tradeStatus=aiLabelNow;dashData.snapshot=aiSnap;return true;}
   const dg=ch?Math.max(0,Math.min(5,Math.round(+ch.digits)||2)):2,sum=(sd,k)=>pos.filter(o=>o.s===sd).reduce((a,o)=>a+(k?o[k]:1),0);
-  const S={ai:true,online:aiWorking(d),time:r.at||d.updated||Date.now(),account:d.login||"",server:d.server||"",symbol:d.symbol||"XAUUSD",broker:d.server||"",digits:dg,version:"",
+  const S={ai:true,_k:skey,online:aiWorking(d),time:Math.min(Date.now(),r.at||d.updated||Date.now()),account:d.login||"",server:d.server||"",symbol:d.symbol||"XAUUSD",broker:d.server||"",digits:dg,version:"",
     balance:acc.balance,equity:acc.equity,currency:acc.currency||"",tradeStatus:aiLabelNow,spread:null,dd:0,
     buyCount:sum(1),sellCount:sum(-1),buyLots:sum(1,"v"),sellLots:sum(-1,"v"),buyPL:sum(1,"pl"),sellPL:sum(-1,"pl")};
   const bars=ch&&Array.isArray(ch.bars)?ch.bars.filter(b=>Array.isArray(b)&&b.length>=5&&b.every(v=>typeof v==="number")):[];
   if(bars.length>=20){
     const off=Math.round(+ch.toff)||0,last=bars[bars.length-1][4],bid=+ch.bid>0?+ch.bid:last,ask=+ch.ask>0?+ch.ask:bid;   // เวลาโบรก → UTC (กราฟแสดงเป็นเวลาไทยเหมือนพอร์ต EA)
     const sh=a=>a.map(b=>[b[0]-off,b[1],b[2],b[3],b[4]]),m5=Array.isArray(ch.m5)?ch.m5.filter(b=>Array.isArray(b)&&b.length>=5&&b.every(v=>typeof v==="number")):[];
-    S.live=m5.length>=50?{ai:true,bid,ask,digits:dg,bars:sh(m5),h1:sh(bars),pos,pend:[]}:{ai:true,m15:true,bid,ask,digits:dg,bars:sh(bars),pos,pend:[]};
+    const h1=[];sh(bars).forEach(b=>{const k=Math.floor(b[0]/3600)*3600,l=h1[h1.length-1];if(l&&l[0]===k){l[2]=Math.max(l[2],b[2]);l[3]=Math.min(l[3],b[3]);l[4]=b[4];}else h1.push([k,b[1],b[2],b[3],b[4]]);});
+    S.live=m5.length>=50?{ai:true,bid,ask,digits:dg,bars:sh(m5),h1,pos,pend:[]}:{ai:true,m15:true,bid,ask,digits:dg,bars:sh(bars),pos,pend:[]};
     S.live.ob=(Array.isArray(ch.ob)?ch.ob:[]).filter(z=>Array.isArray(z)&&z.length>=4&&z[1]>z[0]&&(z[2]===1||z[2]===-1)).slice(0,8).map(z=>[z[0],z[1],z[2],z[3]-off]);
     if(+ch.bid>0&&+ch.ask>0)S.spread=Math.round((ask-bid)*Math.pow(10,dg));
   }
-  dashData.snapshot=S;return true;
+  aiSnap=S;dashData.snapshot=S;return true;
 }
 function aiDashPaint(S){
   const d=aiData||{},r=d.result||{},a=r.analysis,has=typeof S.balance==="number"&&typeof S.equity==="number",n=S.buyCount+S.sellCount;
@@ -5409,12 +5412,14 @@ async function aiLoad(force=false){
   const aiGap=curPage==="port"&&!(aiData&&aiData.configured)?300000:60000;
   if(aiMutating||aiFlight||(!force&&Date.now()-aiAt<aiGap))return;
   if(!API_URL){aiPaint();return;}
+  if(!aiData&&aiMark[c.code]){try{const k=JSON.parse(store.get("gs_ai_last")||"null");if(k&&k.code===c.code&&k.data&&k.data.ok&&k.data.configured)aiData=k.data;}catch(e){}}
   const seq=++aiSeq;aiFlight=true;aiPaint();
   const r=await api("ai_status",{token:c.owner.token,code:c.code});
   if(seq!==aiSeq)return;
   aiFlight=false;
   if(!aiCurrent(c))return;
   aiData=r;aiAt=Date.now();
+  try{if(r&&r.ok&&r.configured)store.set("gs_ai_last",JSON.stringify({code:c.code,data:r}));else if(r&&r.ok)store.del("gs_ai_last");}catch(e){}
   if(r.ok&&!aiFormTouched){
     $("aiLogin").value=r.login||"";$("aiServer").value=r.server||"";$("aiSymbol").value=r.symbol||"";aiSymSync();
     $("aiRiskIn").value=r.risk||"";$("aiDailyIn").value=r.daily||"";$("aiAutoIn").checked=!!r.auto;
@@ -7327,9 +7332,10 @@ async function renderLive() {
   }
   const fresh = S.online && Date.now() - S.time < 90000;
   badge.classList.toggle("off", !fresh); badge.lastElementChild.textContent = fbTickAt && Date.now() - fbTickAt < 10000 ? "Realtime" : fresh ? `สด · ${ago(S.time)}` : "ออฟไลน์";
-  if (S.ai) { badge.classList.toggle("off", !S.online); badge.lastElementChild.textContent = "AI · " + ago(S.time); }   // กราฟของ AI อัปเดตตามรอบวิเคราะห์
+  const aiRt = S.ai && fbTickAt && Date.now() - fbTickAt < 30000;          // Agent 1.21+ ส่งราคาสด
+  if (S.ai) { badge.classList.toggle("off", !(aiRt || S.online)); badge.lastElementChild.textContent = aiRt ? "Realtime" : "AI · " + ago(S.time); }
   const note = $("liveNote"); if (!renderLive.note0) renderLive.note0 = note.innerHTML;
-  const noteAi = "กราฟจากบัญชี MT5 ที่ AI เทรด · อัปเดตทุกรอบวิเคราะห์ (ประมาณ 30 นาที) ไม่ใช่เรียลไทม์ · แถบสี = โซน Order Block M15 ที่ AI ใช้หาจังหวะเข้า (เขียว = ฝั่งซื้อ · แดง = ฝั่งขาย) · เส้น = ราคาเปิด / SL / TP ของออเดอร์ที่ AI เปิด";
+  const noteAi = "กราฟจากบัญชี MT5 ที่ AI เทรด · " + (aiRt ? "ราคาสดจากเครื่องรัน AI ทุก 2–3 วินาที" : "อัปเดตทุกรอบวิเคราะห์ (ประมาณ 30 นาที) · ราคาสดต้องใช้ Agent 1.21 ขึ้นไป") + " · แถบสี = โซน Order Block M15 ที่ AI ใช้หาจังหวะเข้า (เขียว = ฝั่งซื้อ · แดง = ฝั่งขาย) · เส้น = ราคาเปิด / SL / TP ของออเดอร์ที่ AI เปิด";
   if (S.ai) { if (note.textContent !== noteAi) note.textContent = noteAi; } else if (note.innerHTML !== renderLive.note0) note.innerHTML = renderLive.note0;
   const tfE = L.m15 ? Math.max(15, liveTF) : liveTF;           // Agent รุ่นเก่าส่งแค่แท่ง M15 → ไม่มี M5
   document.querySelectorAll("#secLive .seg button").forEach(x => { const on = String(+x.dataset.ltf === tfE); if (x.getAttribute("aria-pressed") !== on) x.setAttribute("aria-pressed", on); });
@@ -7626,7 +7632,8 @@ function renderHdrPx() {
 // EA ส่ง {t,bid,ask,sp,bal,eq,pos} ทุก 2 วิ เข้า /live/<กุญแจของพอร์ต> · หน้าเว็บฟังผ่าน EventSource (ไม่ต้องโหลดไลบรารี)
 let fbES = null, fbESKey = "", fbTickAt = 0, fbLastTick = null, livePingAt = 0, fbRaf = 0;
 function applyTick(d, quiet) {
-  const S = dashData && dashData.snapshot; if (!S || S.ai || !d || !d.bid) return;
+  const S = dashData && dashData.snapshot; if (!S || !d || !d.bid) return;
+  if (S.ai && (!S.live || d.t && Date.now() / 1000 - d.t > 120)) return;      // พอร์ต AI: รอกราฟจากรอบวิเคราะห์ก่อน · ไม่ใช้ราคาที่ค้างเก่า
   const L = S.live = S.live || { bars: [], pos: [] };
   L.bid = +d.bid; L.ask = +d.ask; if (Array.isArray(d.pend)) L.pend = d.pend; else if (!quiet && d.pos !== undefined) L.pend = [];
   if (Array.isArray(d.pos)) L.pos = d.pos; else if (d.pos === undefined && !quiet) L.pos = L.pos || [];
@@ -7643,7 +7650,7 @@ function applyTick(d, quiet) {
     if (last[0] === bk) { last[2] = Math.max(last[2], px); last[3] = Math.min(last[3], px); last[4] = px; }
     else if (bk > last[0]) { B.push([bk, last[4], Math.max(last[4], px), Math.min(last[4], px), px]); if (B.length > 400) B.shift(); }
   });
-  S.time = Date.now(); S.online = true;
+  if (!S.ai) { S.time = Date.now(); S.online = true; }
   if (quiet) return;
   fbTickAt = Date.now(); fbLastTick = d;
   cancelAnimationFrame(fbRaf);
@@ -7659,12 +7666,13 @@ function applyTick(d, quiet) {
 }
 function fbSync() {
   const L = dashData && dashData.license;
-  const want = API_URL && session.mode === "user" && curPage === "port" && !document.hidden && L && session.port === L.code && L.fbUrl && L.fbKey ? L.fbKey : "";
+  const aiLv = API_URL && curPage === "port" && !document.hidden && aiPortOn() && /^https:\/\//.test(aiData.fbUrl || "") && /^[0-9a-f]{32,64}$/.test(aiData.liveKey || "") ? aiData : null;   // พอร์ต AI: ราคาสดจาก Agent
+  const want = aiLv ? aiLv.liveKey : API_URL && session.mode === "user" && curPage === "port" && !document.hidden && L && session.port === L.code && L.fbUrl && L.fbKey ? L.fbKey : "";
   if (want === fbESKey) return;
   if (fbES) { fbES.close(); fbES = null; }
   fbESKey = want; fbTickAt = 0; fbLastTick = null; livePingAt = 0;
   if (!want || !window.EventSource) return;
-  const url = L.fbUrl.replace(/\/?$/, "/") + "live/" + want + ".json";
+  const url = (aiLv ? aiLv.fbUrl : L.fbUrl).replace(/\/?$/, "/") + "live/" + want + ".json";
   try { fbES = new EventSource(url); } catch (e) { fbES = null; return; }
   const stream = fbES, owner = session, code = L.code;
   const on = ev => { if (stream !== fbES || owner !== session || session.port !== code || !dashData || !dashData.license || dashData.license.code !== code) return; try { const m = JSON.parse(ev.data); if (m && m.path === "/" && m.data) applyTick(m.data); else if (m && m.data && m.path) { const k = m.path.replace(/^\//, ""); if (fbLastTick) applyTick(Object.assign({}, fbLastTick, { [k]: m.data })); } } catch (e) {} };
