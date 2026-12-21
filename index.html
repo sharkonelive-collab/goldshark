@@ -3257,6 +3257,8 @@ $("adminForm").addEventListener("submit", async e => {
 function logout(msg) {
   clearInterval(fastTimer);
   clearInterval(timer);
+  clearInterval(connRetry);
+  ++meSeq;
   try { Object.keys(localStorage).filter(k => k.startsWith("gs_me_")).forEach(k => localStorage.removeItem(k)); } catch (e) {}
   store.del("gs_token"); store.del("gs_admin"); store.del("gs_adm_me"); delete document.body.dataset.admRole; store.del("gs_code"); store.del("gs_port"); store.del("gs_adm_list"); store.del("gs_adm_pays");
   session = { mode: null };
@@ -3270,7 +3272,7 @@ function logout(msg) {
 $("logoutBtn").addEventListener("click", () => logout());
 
 /* ============ member dashboard ============ */
-let meBusy = false, meSeq = 0, fastTimer = null;
+let meBusy = false, meSeq = 0, meFlight = null, fastTimer = null;
 function meCacheKey(code) { return "gs_me_" + String(session.token || "").slice(-12) + "_" + (code || session.port || store.get("gs_port") || ""); }
 function meCacheGet(code) { try { return JSON.parse(store.get(meCacheKey(code)) || "null"); } catch (e) { return null; } }
 function meCachePut(r) {
@@ -3279,11 +3281,20 @@ function meCachePut(r) {
 }
 
 async function loadMe(auto) {
-  if (auto === true && (document.hidden || meBusy)) return true;
+  if (session.mode !== "user" || !session.token) return false;
+  if (auto === true && (document.hidden || meBusy || prefetchFlight)) return true;
+  const owner = session, seq = ++meSeq, want = session.port || store.get("gs_port") || "";
+  // Keep at most one foreground dashboard request in flight. New port selections
+  // invalidate older queued selections; do not let stale responses switch the port back.
+  if (meFlight) await meFlight;
+  if (owner !== session || seq !== meSeq) return false;
   meBusy = true;
-  const seq = ++meSeq, want = session.port || store.get("gs_port") || "";
-  const r = await api("me", { token: session.token, code: want }).finally(() => { if (seq === meSeq) meBusy = false; });
-  if (seq !== meSeq) return true;                    // มีการสลับพอร์ตระหว่างรอ → ทิ้งคำตอบเก่า
+  const flight = api("me", { token: owner.token, code: want });
+  meFlight = flight;
+  let r;
+  try { r = await flight; }
+  finally { if (meFlight === flight) { meFlight = null; meBusy = false; } }
+  if (owner !== session || seq !== meSeq) return false;
   $("syncing").hidden = true;
   $("dashView").classList.remove("port-loading");
   if (!r.ok) {
@@ -3306,7 +3317,7 @@ function applyMe(r) {
   renderPorts();
   renderDash();
   renderBell();
-  schedulePrefetch();
+  // Other ports are fetched on demand (or a throttled hover), not in a bulk loop.
 }
 
 /* ---- แจ้งผลการตรวจสลิปให้สมาชิก ---- */
@@ -3330,23 +3341,17 @@ function payNotice(kind, text) {
 
 /* ---- โหลดพอร์ตอื่นรอไว้ (ทีละพอร์ต ไม่ถี่) ---- */
 const PREFETCH_FRESH = 3 * 60 * 1000;
-let prefetchTimer = null, prefetching = {};
-function schedulePrefetch() {
-  clearTimeout(prefetchTimer);
-  prefetchTimer = setTimeout(async () => {
-    for (const p of (dashData.ports || [])) {
-      if (p.code === session.port || document.hidden) continue;
-      const c = meCacheGet(p.code);
-      if (c && Date.now() - (c._t || 0) < PREFETCH_FRESH) continue;
-      await prefetchPort(p.code);
-      await new Promise(res => setTimeout(res, 400));
-    }
-  }, 1500);
-}
+let prefetchFlight = null, prefetchAt = 0;
 async function prefetchPort(code) {
-  if (prefetching[code]) return prefetching[code];
-  prefetching[code] = api("me", { token: session.token, code }).then(r => { if (r.ok) meCachePut(r); }).finally(() => { delete prefetching[code]; });
-  return prefetching[code];
+  if (session.mode !== "user" || document.hidden || meBusy || prefetchFlight || Date.now() - prefetchAt < 15000) return;
+  const owner = session;
+  prefetchAt = Date.now();
+  const flight = api("me", { token: owner.token, code });
+  prefetchFlight = flight;
+  try {
+    const r = await flight;
+    if (owner === session && r.ok && r.license && r.license.code === code && session.port !== code) meCachePut(r);
+  } finally { if (prefetchFlight === flight) prefetchFlight = null; }
 }
 
 /* ---- สลับพอร์ตทันที ---- */
@@ -3500,7 +3505,9 @@ $("portArrange").addEventListener("click", async () => {
 
 let authFailed = false, connRetry = null;
 async function openMember(token, initial) {
+  clearInterval(connRetry);
   session = { mode: "user", token };
+  const owner = session;
   authFailed = false;
   if (initial && initial.ok) {
     // เข้าสู่ระบบ/สมัคร: หลังบ้านส่งข้อมูลแดชบอร์ดมาพร้อมโทเคนแล้ว → เข้าแดชบอร์ดทันที ไม่ต้องรอเรียกซ้ำ
@@ -3519,7 +3526,8 @@ async function openMember(token, initial) {
     $("syncing").hidden = false;
   }
   let ok = await loadMe();
-  for (let i = 0; !ok && !authFailed && i < 2; i++) { await new Promise(r => setTimeout(r, 1500 * (i + 1))); ok = await loadMe(); }
+  // The proxy already retries reads; avoid three immediate duplicate requests.
+  if (owner !== session) return;
   $("syncing").hidden = true;
   if (authFailed) return;
   if (!ok) {
@@ -3528,8 +3536,15 @@ async function openMember(token, initial) {
     if (!dashData) $("lastSync").textContent = "เชื่อมต่อหลังบ้านไม่ได้ชั่วคราว กำลังลองใหม่…";
     clearInterval(connRetry);
     connRetry = setInterval(async () => {
-      if (authFailed || session.mode !== "user") { clearInterval(connRetry); return; }
-      if (await loadMe()) { clearInterval(connRetry); openMember(session.token); }
+      if (authFailed || session !== owner) { clearInterval(connRetry); return; }
+      if (document.hidden || meBusy || prefetchFlight) return;
+      if (await loadMe()) {
+        if (session !== owner) return;
+        clearInterval(connRetry);
+        $("whoami").textContent = dashData.user.name;
+        show("dashView");
+        startMemberTimers();
+      }
     }, 15000);
     return;
   }
@@ -3543,7 +3558,7 @@ function startMemberTimers() {
   autoLeft = autoSec();
   timer = setInterval(autoTick, 1000);
   clearInterval(fastTimer);
-  fastTimer = setInterval(() => { if ((dashData.payments || []).some(x => x.status === "pending")) loadMe(true); }, 20000);
+  fastTimer = setInterval(() => { if (dashData && (dashData.payments || []).some(x => x.status === "pending")) loadMe(true); }, 20000);
 }
 
 /* ---- แถบ HEDGING ที่หน้าสถานะ (EA 2.25+) ---- */
@@ -5176,6 +5191,7 @@ $("paySend").addEventListener("click", async () => {
 let lics = [], editCode = null, pickDays = 30;
 
 async function openAdmin() {
+  const owner = session;
   try {
     const c = JSON.parse(store.get("gs_adm_list") || "null");
     if (c && c.licenses) {
@@ -5189,13 +5205,14 @@ async function openAdmin() {
   ntfRender();
   hideSplash();
   await loadLics();
+  if (session !== owner) return;
   clearInterval(timer);
   timer = setInterval(() => {
     if (document.hidden) return;
-    loadLics();
+    loadLics(true);
     if (!$("atab-pays").hidden && !pays.some(x => x._saving)) loadPays(true);
-  }, 15000);
-  if (!window._admFocus) { window._admFocus = 1; window.addEventListener("focus", () => { if (session.mode === "admin" && !document.hidden) loadLics(); }); }
+  }, 30000);
+  if (!window._admFocus) { window._admFocus = 1; window.addEventListener("focus", () => { if (session.mode === "admin" && !document.hidden) loadLics(true); }); }
 }
 
 function admHydrate(r) {
@@ -5244,8 +5261,22 @@ function onPending(n) {
   lastPending = n;
 }
 
-async function loadLics() {
-  const r = await api("admin_list", { pass: session.pass });
+let licsFlight = null;
+async function loadLics(auto) {
+  const owner = session;
+  if (owner.mode !== "admin") return false;
+  if (licsFlight) {
+    if (auto === true) return false;
+    await licsFlight;
+    if (session !== owner) return false;
+    if (licsFlight) return loadLics(auto);
+  }
+  const flight = api("admin_list", { pass: owner.pass });
+  licsFlight = flight;
+  let r;
+  try { r = await flight; }
+  finally { if (licsFlight === flight) licsFlight = null; }
+  if (session !== owner) return false;
   $("syncing").hidden = true;
   if (!r.ok) { if (/รหัสแอดมิน/.test(r.error || "")) logout(r.error); else if (!r.busy) toast(r.error); return false; }
   if (r.adm) applyAdm(r.adm);
@@ -5724,10 +5755,18 @@ $("auditRefresh").addEventListener("click", loadAudit);
   new MutationObserver(ms => { const seen = new Set(); ms.forEach(m => { const tb = m.target.closest ? m.target.closest("tbody") : null; if (tb && !seen.has(tb)) { seen.add(tb); lab(tb); } }); })
     .observe(root, { childList: true, subtree: true });
 })();
+let paysFlight = null;
 async function loadPays(quiet) {
+  const owner = session;
+  if (owner.mode !== "admin" || paysFlight) return;
   if (!pays.length) { try { const c = JSON.parse(store.get("gs_adm_pays") || "null"); if (c) { pays = c; renderPays(); } } catch (e) {} }
   if (!quiet) $("syncing").hidden = false;
-  const r = await api("admin_payments", { pass: session.pass });
+  const flight = api("admin_payments", { pass: owner.pass });
+  paysFlight = flight;
+  let r;
+  try { r = await flight; }
+  finally { if (paysFlight === flight) paysFlight = null; }
+  if (session !== owner) return;
   if (!quiet) $("syncing").hidden = true;
   if (!r.ok) { if (!(quiet && r.busy)) toast(r.error); return; }
   pays = r.payments; renderPays();
@@ -5872,8 +5911,22 @@ $("shopQrDel").addEventListener("click", async () => {
   toast(r.ok ? "ลบรูป QR แล้ว" : r.error);
   loadShop();
 });
+let hostFlight = null;
 async function loadHostAdmin(opt) {
-  const r = await api("admin_host", Object.assign({ pass: session.pass }, opt || {}));
+  const owner = session;
+  if (owner.mode !== "admin") return;
+  // Commands must never be suppressed by a background read. Wait for it instead.
+  while (hostFlight) {
+    if (!opt) return;
+    await hostFlight;
+    if (session !== owner) return;
+  }
+  const flight = api("admin_host", Object.assign({ pass: owner.pass }, opt || {}));
+  hostFlight = flight;
+  let r;
+  try { r = await flight; }
+  finally { if (hostFlight === flight) hostFlight = null; }
+  if (session !== owner) return;
   if (!r.ok) { if (opt && (opt.clearRow || opt.forceStop || opt.killNow || opt.moveTo || opt.delAgent)) { toast(r.error); return; } $("hostAgent").textContent = r.error; return; }
   hostAgents = r.agents || [];
   renderHostRows(r.rows);
@@ -5981,7 +6034,7 @@ $("shopSave").addEventListener("click", async () => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   if (session.mode === "user" && session.token) loadMe(true);
-  if (session.mode === "admin") { loadLics(); if (!$("atab-pays").hidden) loadPays(true); }
+  if (session.mode === "admin") { loadLics(true); if (!$("atab-pays").hidden) loadPays(true); }
 });
 
 
@@ -6336,17 +6389,18 @@ let livePollBusy = false;
 setInterval(async () => {
   if (document.hidden || curPage !== "port" || livePollBusy || !session || !session.token) return;
   const S = dashData && dashData.snapshot, L = dashData && dashData.license;
-  if (!S || !S.live || !L) return;
+  if (!S || !S.live || !L || L.code !== session.port || meBusy) return;
+  const owner = session;
   if (!API_URL) { return; }                                    // โหมดตัวอย่าง: ใช้ตัวจำลองราคาสดด้านล่าง
   // มีราคาสดจาก Firebase แล้ว → ping แค่นาทีละครั้ง (ให้ EA รู้ว่ายังมีคนดู) ประหยัดโควต้า Vercel
-  if (fbTickAt && Date.now() - fbTickAt < 15000 && Date.now() - livePingAt < 60000) return;
+  if (fbESKey === L.fbKey && fbTickAt && Date.now() - fbTickAt < 15000 && Date.now() - livePingAt < 60000) return;
   livePingAt = Date.now();
   livePollBusy = true;
   try {
     const r = await api("live_ping", { token: session.token, code: L.code });
-    if (r && r.ok && r.snapshot && dashData && dashData.license && dashData.license.code === L.code) {
+    if (owner === session && session.port === L.code && r && r.ok && r.snapshot && dashData && dashData.license && dashData.license.code === L.code) {
       Object.assign(dashData.snapshot, r.snapshot);
-      if (fbLastTick && Date.now() - fbTickAt < 15000) applyTick(fbLastTick, true);   // ราคาจาก Firebase ใหม่กว่า
+      if (fbESKey === L.fbKey && fbLastTick && Date.now() - fbTickAt < 15000) applyTick(fbLastTick, true);   // ราคาจาก Firebase ใหม่กว่า
       renderLive(); renderBaskets(); renderPerp(); renderHdrPx(); renderEaBadge();
     }
   } catch (e) {} finally { livePollBusy = false; }
@@ -6535,7 +6589,7 @@ function applyTick(d, quiet) {
   fbTickAt = Date.now(); fbLastTick = d;
   cancelAnimationFrame(fbRaf);
   fbRaf = requestAnimationFrame(() => {
-    if (curPage !== "port") return;
+    if (curPage !== "port" || !dashData || dashData.snapshot !== S || !dashData.license || dashData.license.code !== session.port) return;
     renderLive(); renderBaskets(); renderPerp(); renderHdrPx(); renderEaBadge();
     // ตัวเลขด้านบนอัปเดตตาม (ไม่ render ทั้งหน้า)
     const fl = S.equity - S.balance;
@@ -6546,16 +6600,17 @@ function applyTick(d, quiet) {
 }
 function fbSync() {
   const L = dashData && dashData.license;
-  const want = API_URL && curPage === "port" && !document.hidden && L && L.fbUrl && L.fbKey ? L.fbKey : "";
+  const want = API_URL && session.mode === "user" && curPage === "port" && !document.hidden && L && session.port === L.code && L.fbUrl && L.fbKey ? L.fbKey : "";
   if (want === fbESKey) return;
   if (fbES) { fbES.close(); fbES = null; }
-  fbESKey = want; fbTickAt = 0; fbLastTick = null;
+  fbESKey = want; fbTickAt = 0; fbLastTick = null; livePingAt = 0;
   if (!want || !window.EventSource) return;
   const url = L.fbUrl.replace(/\/?$/, "/") + "live/" + want + ".json";
   fbES = new EventSource(url);
-  const on = ev => { try { const m = JSON.parse(ev.data); if (m && m.path === "/" && m.data) applyTick(m.data); else if (m && m.data && m.path) { const k = m.path.replace(/^\//, ""); if (fbLastTick) applyTick(Object.assign({}, fbLastTick, { [k]: m.data })); } } catch (e) {} };
+  const stream = fbES, owner = session, code = L.code;
+  const on = ev => { if (stream !== fbES || owner !== session || session.port !== code || !dashData || !dashData.license || dashData.license.code !== code) return; try { const m = JSON.parse(ev.data); if (m && m.path === "/" && m.data) applyTick(m.data); else if (m && m.data && m.path) { const k = m.path.replace(/^\//, ""); if (fbLastTick) applyTick(Object.assign({}, fbLastTick, { [k]: m.data })); } } catch (e) {} };
   fbES.addEventListener("put", on); fbES.addEventListener("patch", on);
-  fbES.addEventListener("cancel", () => { fbES && fbES.close(); fbES = null; });   // กฎ Firebase ไม่ให้อ่าน
+  fbES.addEventListener("cancel", () => { if (fbES === stream) { stream.close(); fbES = null; } });   // กฎ Firebase ไม่ให้อ่าน
   fbES.onerror = () => {};                                                         // EventSource ต่อใหม่เอง
 }
 setInterval(fbSync, 2000);
