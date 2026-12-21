@@ -2262,7 +2262,7 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
 .ai-body[hidden]{display:none!important}
 .ai-body .btn{justify-self:start}
 .ai-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ai-footer>small{flex:1;min-width:130px}
-.ai-form{display:grid;gap:13px}.ai-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ai-fields label{display:grid;gap:5px;min-width:0;font-size:13px}.ai-wide{grid-column:1/-1}.ai-fields input{width:100%;min-width:0;padding:11px;border:1px solid rgba(140,178,220,.23);background:rgba(10,17,28,.65);color:var(--text);border-radius:9px;font:inherit}
+.ai-form{display:grid;gap:13px}.ai-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ai-fields label{display:grid;gap:5px;min-width:0;font-size:13px}.ai-wide{grid-column:1/-1}.ai-fields input,.ai-fields select{width:100%;min-width:0;padding:11px;border:1px solid rgba(140,178,220,.23);background:rgba(10,17,28,.65);color:var(--text);border-radius:9px;font:inherit}.ai-fields select option{background:#0b1220;color:#e8eef7}.ai-fields input[hidden]{display:none}.ai-fields label{align-content:start}
 .ai-check{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.5}.ai-check input{flex:none;margin-top:4px}
 #aiSetupMessage{overflow-wrap:anywhere}.ai-page button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:560px){.ai-page{padding:13px}.ai-fields{grid-template-columns:1fr}.ai-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-tabs button{font-size:12px}.rail a[data-pg="ai"]{font-size:9px}}
@@ -2596,7 +2596,14 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
     <div class="ai-fields">
       <label>เลขบัญชี MT5<input type="text" id="aiLogin" inputmode="numeric" autocomplete="off" placeholder="เลขบัญชี" required maxlength="20"></label>
       <label>เซิร์ฟเวอร์โบรกเกอร์<input type="text" id="aiServer" placeholder="ชื่อ Server ใน MT5" required maxlength="80"></label>
-      <label>สัญลักษณ์<input type="text" id="aiSymbol" placeholder="เช่น XAUUSDm" maxlength="32" required></label>
+      <label>สัญลักษณ์<select id="aiSymbolPick" required>
+        <option value="">— เลือกสัญลักษณ์ —</option>
+        <option value="XAUUSD">XAUUSD</option>
+        <option value="XAUUSDm">XAUUSDm (Exness Standard)</option>
+        <option value="XAUUSDc">XAUUSDc (Exness Cent)</option>
+        <option value="GOLD">GOLD (XM)</option>
+        <option value="__other">อื่นๆ (พิมพ์เอง)</option>
+      </select><input type="text" id="aiSymbol" placeholder="พิมพ์ชื่อสัญลักษณ์ตามที่เห็นใน MT5" maxlength="32" hidden></label>
       <label>Investor password MT5 (อ่านอย่างเดียว)<input type="password" id="aiPassword" autocomplete="new-password" required maxlength="250" placeholder="ใช้ Investor password เท่านั้น"></label>
       <label class="ai-wide">OpenAI API key<input type="password" id="aiKey" autocomplete="new-password" placeholder="sk-…" required maxlength="515" spellcheck="false"></label>
       <label>เพดานขาดทุนต่อไม้ (%)<input type="number" id="aiRiskIn" min="0.01" max="2" step="0.01" placeholder="กำหนดเอง" required></label>
@@ -5202,8 +5209,19 @@ let aiCtx=null,aiSeq=0,aiData=null,aiAt=0,aiFlight=false,aiMutating=false,aiForm
 const aiVisible=()=>curPage==="ai"||curPage==="setup";
 function aiReset(){
   aiSeq++;aiCtx=null;aiData=null;aiAt=0;aiFlight=false;aiMutating=false;aiFormTouched=false;
-  $("aiSetupForm").reset();aiPaint();
+  $("aiSetupForm").reset();aiSymSync();aiPaint();
 }
+function aiSymSync(){   // ตั้งตัวเลือกให้ตรงกับค่าในช่องสัญลักษณ์ (ค่าที่ไม่อยู่ในรายการ = อื่นๆ)
+  const inp=$("aiSymbol"),sel=$("aiSymbolPick"),v=inp.value.trim();
+  const known=[...sel.options].some(o=>o.value===v&&v&&v!=="__other");
+  sel.value=!v?"":known?v:"__other";
+  const other=sel.value==="__other";inp.hidden=!other;inp.required=other;
+}
+$("aiSymbolPick").addEventListener("change",()=>{
+  const sel=$("aiSymbolPick"),inp=$("aiSymbol"),other=sel.value==="__other";
+  inp.value=other?"":sel.value;inp.hidden=!other;inp.required=other;
+  if(other)inp.focus();
+});
 function aiClearSecrets(){$("aiKey").value="";$("aiPassword").value="";}
 function aiContext(){
   const L=dashData&&dashData.license;
@@ -5247,7 +5265,7 @@ async function aiLoad(force=false){
   if(!aiCurrent(c))return;
   aiData=r;aiAt=Date.now();
   if(r.ok&&!aiFormTouched){
-    $("aiLogin").value=r.login||"";$("aiServer").value=r.server||"";$("aiSymbol").value=r.symbol||"";
+    $("aiLogin").value=r.login||"";$("aiServer").value=r.server||"";$("aiSymbol").value=r.symbol||"";aiSymSync();
     $("aiRiskIn").value=r.risk||"";$("aiDailyIn").value=r.daily||"";$("aiAutoIn").checked=!!r.auto;
   }
   aiPaint();
@@ -5290,7 +5308,7 @@ async function aiAction(action,extra){
   const r=await api(action,{token:c.owner.token,code:c.code,...extra});
   if(seq!==aiSeq||!aiCurrent(c))return;
   aiMutating=false;
-  if(r.ok){aiData=r;aiAt=Date.now();if(extra&&extra.disable){$("aiSetupForm").reset();aiFormTouched=false;}}
+  if(r.ok){aiData=r;aiAt=Date.now();if(extra&&extra.disable){$("aiSetupForm").reset();aiSymSync();aiFormTouched=false;}}
   toast(r.ok?(extra&&extra.disable?"ยกเลิกการเชื่อมต่อแล้ว":"ส่งคำขอวิเคราะห์แล้ว"):(r.error||"เกิดข้อผิดพลาด"));
   aiPaint();
 }
