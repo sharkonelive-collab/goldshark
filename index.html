@@ -937,20 +937,13 @@ body[data-view="adminView"] .fab-line,body.admin-mode .fab-line{display:none}
 .ph-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ph-row h1{flex:1;margin:0 0 4px}
 .ph-actions{display:flex;align-items:center;gap:10px}
-.last-sync{font-size:12px;color:var(--muted)}
-.refresh-btn{display:inline-flex;align-items:center;gap:6px}
-.rf-ico,.ph-ico{display:inline-block;font-size:16px;line-height:1}
-.refresh-btn.spin .rf-ico,.pull-hint.go .ph-ico{animation:rfSpin .8s linear infinite}
+.last-sync{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+.ph-ico{display:inline-block;font-size:16px;line-height:1}
+.pull-hint.go .ph-ico{animation:rfSpin .8s linear infinite}
 @keyframes rfSpin{to{transform:rotate(360deg)}}
 .pull-hint{height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;color:#8EC1FF;font-size:13px;transition:height .15s}
 .pull-hint.show{height:44px}
-@media (max-width:900px){.last-sync{display:none}}
-
-.auto-rf{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:0;border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 12px;background:rgba(5,8,16,.6)}
-.auto-rf select{background:transparent;border:0;color:var(--text);font:inherit;font-size:12px;padding:3px 6px;border-radius:999px;cursor:pointer}
-.auto-rf select option{background:#0E1628}
-#autoLeft{color:#8EC1FF;margin-left:6px}
-@media (max-width:900px){.auto-rf span{display:none}.ph-actions{gap:6px}}
+@media (max-width:600px){.ph-row{gap:4px 12px}.ph-actions{max-width:100%;flex-shrink:0}.last-sync{font-size:11px}}
 
 .pill.ptype{font-size:11px;padding:1px 8px;font-weight:600;letter-spacing:.02em}
 .pill.ptype.cent{background:rgba(59,148,255,.16);color:#8EC1FF;box-shadow:inset 0 0 0 1px rgba(59,148,255,.35)}
@@ -2258,17 +2251,7 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
     <div class="ph-row">
       <h1 id="pgTitle">แดชบอร์ด EA</h1>
       <div class="ph-actions">
-        <span class="last-sync"><span id="lastSync"></span><span id="autoLeft"></span></span>
-        <label class="auto-rf" title="รีเฟรชอัตโนมัติ">
-          <span>อัตโนมัติ</span>
-          <select id="autoSel" aria-label="รีเฟรชอัตโนมัติ">
-            <option value="0">ปิด</option>
-            <option value="15">15 วิ</option>
-            <option value="30">30 วิ</option>
-            <option value="60">60 วิ</option>
-          </select>
-        </label>
-        <button class="btn small refresh-btn" id="memberRefresh" aria-label="รีเฟรชข้อมูล"><span class="rf-ico">↻</span> รีเฟรช</button>
+        <span class="last-sync" id="lastSync">อัปเดตล่าสุด —</span>
       </div>
     </div>
     <p id="pgSub">ดูพอร์ต Order ที่เปิดอยู่ และกำไรแบบสด ตั้งค่าข่าวและเวลาเทรดได้เอง ข้อมูลอัปเดตอัตโนมัติ</p>
@@ -4793,24 +4776,14 @@ function renderDigitNotice() {
     : `ถ้าโบรกเกอร์ของคุณแสดงราคาทอง<b>ทศนิยม 3 ตำแหน่ง</b> (เช่น 4161.085) กรุณาแจ้งแอดมินก่อนเริ่มใช้งาน เพื่อตั้งค่าให้เหมาะกับโบรก`;
 }
 
-/* ============ รีเฟรชอัตโนมัติ (ตั้งได้ ปิด/15/30/60 วิ) ============ */
-let autoLeft = 30;
-function autoSec() { const v = store.get("gs_auto"); return v === null || v === undefined || v === "" ? 30 : +v; }
+/* ============ รีเฟรชอัตโนมัติเบื้องหลังทุก 30 วิ ============ */
+const autoSec = () => 30;
+let autoLeft = autoSec();
 function autoTick() {
-  const sec = autoSec();
-  if (!sec) { $("autoLeft").textContent = ""; return; }
   if (document.hidden || refreshing || meBusy) return;           // ไม่เปิดดูอยู่ → หยุดนับ
   autoLeft--;
-  $("autoLeft").textContent = "· รีเฟรชใน " + Math.max(autoLeft, 0) + " วิ";
-  if (autoLeft <= 0) { autoLeft = sec; loadMe(true); }
+  if (autoLeft <= 0) { autoLeft = autoSec(); loadMe(true); }
 }
-$("autoSel").value = String(autoSec());
-$("autoSel").addEventListener("change", () => {
-  store.set("gs_auto", $("autoSel").value);
-  autoLeft = autoSec();
-  $("autoLeft").textContent = autoLeft ? "· รีเฟรชใน " + autoLeft + " วิ" : "";
-  toast(autoLeft ? "รีเฟรชอัตโนมัติทุก " + autoLeft + " วินาที" : "ปิดรีเฟรชอัตโนมัติแล้ว");
-});
 
 /* ============ รีเฟรชหน้าสมาชิก ============ */
 let refreshing = false;
@@ -4821,15 +4794,12 @@ function markSynced() {
 async function manualRefresh(fromPull) {
   if (refreshing || session.mode !== "user") return;
   refreshing = true;
-  $("memberRefresh").classList.add("spin"); $("memberRefresh").disabled = true;
   $("syncing").hidden = false;
-  const ok = await loadMe();
-  refreshing = false;
-  $("memberRefresh").classList.remove("spin"); $("memberRefresh").disabled = false;
-  $("syncing").hidden = true;
+  let ok = false;
+  try { ok = await loadMe(); }
+  finally { refreshing = false; $("syncing").hidden = true; }
   if (ok) { markSynced(); autoLeft = autoSec(); if (!fromPull) toast("อัปเดตข้อมูลแล้ว"); }
 }
-$("memberRefresh").addEventListener("click", () => manualRefresh(false));
 
 // มือถือ: ดึงหน้าลงจากด้านบนสุดเพื่อรีเฟรช
 (() => {
