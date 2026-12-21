@@ -1260,6 +1260,141 @@ body{top:0!important}
 #dashView[data-pg="profit"] > [data-pages]:not([data-pages~="profit"]){display:none!important}
 #dashView[data-pg="cfg"] > [data-pages]:not([data-pages~="cfg"]){display:none!important}
 #dashView[data-pg="plan"] > [data-pages]:not([data-pages~="plan"]){display:none!important}
+#dashView[data-pg="rank"] > [data-pages]:not([data-pages~="rank"]){display:none!important}
+/* Rank — separate member page, no chart or recurring request */
+
+
+
+/* Click a member's row to drill into its individual anonymized portfolios. */
+.member-table tbody tr[data-member-key]{cursor:pointer;transition:background .12s}
+.member-table tbody tr[data-member-key]:hover{background:rgba(82,149,219,.10)}
+.member-row-button{display:flex;align-items:center;gap:9px;background:none;border:0;padding:0;color:inherit;text-align:left;font:inherit;cursor:pointer;width:100%;overflow-wrap:anywhere}
+.member-row-button:focus-visible{outline:2px solid #8cc5ff;outline-offset:4px;border-radius:8px}
+.member-row-button .member-arrow{margin-left:auto;color:#8fb8ec;font-size:18px;flex:none}
+#memberPortDlg{width:min(680px,calc(100% - 28px));max-height:85vh;overflow:auto}
+#memberPortDlg h3{font-size:21px;margin:0 0 5px}
+.member-port-list{display:grid;gap:9px;margin:16px 0}
+.member-port-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:13px;border:1px solid var(--line);border-radius:13px;background:rgba(9,14,26,.50);align-items:center}
+.member-port-card b{font-size:15px}.member-port-card .member-port-meta{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.member-port-profit{text-align:right;font-variant-numeric:tabular-nums}
+.member-port-profit small{display:block;color:var(--muted);font-size:11px;margin-bottom:4px}
+.member-port-profit strong{font-size:17px}
+.member-port-card .btn{grid-column:1/-1;width:100%;text-align:center}
+.member-port-card .btn:disabled{opacity:.55}
+@media(max-width:700px){.member-row-button{gap:3px}.member-row-button .member-arrow{font-size:15px}.member-port-card{padding:11px}.member-port-profit strong{font-size:15px}}
+
+/* Clickable rank cards and the selection/review dialog */
+button.rank-entry{font:inherit;color:var(--text);text-align:left;width:100%;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+button.rank-entry:hover{border-color:#6a9ad2;background-color:#16253b;transform:translateY(-2px)}
+button.rank-entry:focus-visible{outline:2px solid #8cc5ff;outline-offset:3px}
+.rank-card-head,.rank-metric,.rank-profit{display:block}
+.rank-card-action{text-align:center;display:block}
+.rank-card-action::after{content:' ›';margin-left:5px}
+.rank-modal-target{display:block;margin:15px 0 10px}
+.rank-modal-target .field{width:100%}
+.rank-dialog-head{display:flex;align-items:center;gap:10px;margin-bottom:3px}
+.rank-dialog-medal{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#40351a;color:#f7ce6c;font-weight:700;font-size:19px;flex:none}
+.rank-dialog-head h3{margin:0!important}
+.rank-diff th{position:sticky;top:0;background:#182338;z-index:1}
+.rank-diff tr.rank-changed td{background:rgba(32,175,128,.05)}
+.rank-diff tr:not(.rank-changed) td:last-child{color:var(--text)}
+.rank-diff td:first-child{width:46%}
+.rank-copy-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.rank-copy-tools .btn{font-size:12px}
+#rankCopyText{width:100%;max-height:120px;resize:vertical;margin:0 0 8px;font:12px monospace;white-space:pre}
+#rankCopyText[hidden]{display:none}
+.rank-dialog-actions{flex-wrap:wrap}
+.rank-dialog-actions .primary{flex:1}
+@media(max-width:700px){
+ button.rank-entry:hover{transform:none}
+ .rank-diff td,.rank-diff th{padding:8px 6px;font-size:11.5px}
+}
+
+/* Member profit totals — distinct from the 7-day Top 3. */
+.member-rank{margin-top:24px;padding-top:24px;border-top:1px solid var(--line)}
+.member-rank h3{margin:0 0 5px;font-size:21px;font-weight:600}
+.member-rank-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:15px}
+.member-rank-sub{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+.member-rank-total{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.member-stat{padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(9,14,26,.46);min-width:0}
+.member-stat small{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+.member-stat b{font-size:clamp(18px,2.25vw,25px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.member-pos{color:var(--green)}.member-neg{color:var(--red,#ef6675)}.member-zero{color:var(--muted)}
+.member-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.member-tools input{width:min(100%,250px);font-size:13px}
+.member-table-wrap{border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.member-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.member-table th,.member-table td{padding:12px 10px;text-align:right;vertical-align:middle;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.member-table th{font-weight:500;background:rgba(140,170,225,.08);color:var(--muted);font-size:12px}
+.member-table td{border-top:1px solid var(--line)}
+.member-table th:first-child,.member-table td:first-child{text-align:left;width:34%}
+.member-table th:last-child{width:25%}
+.member-table td strong{font-weight:600}
+.member-identity{display:flex;align-items:center;gap:9px}
+.member-avatar{width:33px;height:33px;flex:none;border-radius:10px;display:grid;place-items:center;background:#23324a;color:#a9cffd;font-weight:600}
+.member-table small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+.member-own{background:rgba(65,139,230,.06)}
+.member-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 0;color:var(--muted);font-size:12px}
+.member-alias-form{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:14px;padding:12px;background:rgba(59,148,255,.06);border-radius:12px;border:1px solid var(--line)}
+.member-alias-form label{flex:1;min-width:160px}.member-alias-form .field{width:100%;font:inherit}
+.member-alias-note{width:100%;font-size:12px;color:var(--muted);margin:0}
+@media(max-width:700px){
+ .member-rank{margin-top:20px;padding-top:20px}
+ .member-rank-total{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .member-stat:first-child{grid-column:1/-1}
+ .member-table{font-size:11px}
+ .member-table th,.member-table td{padding:9px 5px}
+ .member-table th:first-child,.member-table td:first-child{width:34%}
+ .member-table th:last-child{width:27%}
+ .member-identity{gap:4px}.member-avatar{display:none}
+ .member-table small{font-size:10px}
+}
+
+.rank-page{min-width:0}
+.rank-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+.rank-hero h2{font-size:23px;margin:0 0 4px;color:#f8db86;font-weight:600}
+.rank-hero p,.rank-note{font-size:13px;color:var(--muted);margin:0;line-height:1.55}
+.rank-trophy{color:#f7cc67;background:rgba(238,186,58,.09);border:1px solid rgba(238,186,58,.24);width:56px;height:56px;border-radius:17px;display:grid;place-items:center;flex:none}
+.rank-trophy svg{width:29px;height:29px}
+.rank-filters{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin-bottom:20px}
+.rank-filter-label{display:block;color:var(--muted);font-size:12px;margin:0 0 6px}
+.rank-group{display:flex;border:1px solid var(--line);background:#0b1220;padding:4px;border-radius:12px;gap:3px}
+.rank-group button{border:0;background:transparent;border-radius:8px;color:var(--muted);font:inherit;font-size:13px;padding:8px 15px;cursor:pointer}
+.rank-group button[aria-pressed=true]{color:#b5d6ff;background:rgba(59,148,255,.18);box-shadow:inset 0 0 0 1px rgba(59,148,255,.46)}
+.rank-target{flex:1;min-width:180px}
+.rank-target select{width:100%;min-height:42px}
+.rank-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rank-entry{display:flex;flex-direction:column;min-width:0;border:1px solid rgba(140,170,225,.17);border-radius:18px;background:linear-gradient(160deg,rgba(44,64,100,.17),rgba(9,14,26,.88));padding:18px;gap:14px}
+.rank-entry:first-child{border-color:rgba(230,187,77,.48);background:linear-gradient(155deg,rgba(190,143,45,.12),rgba(9,14,26,.93))}
+.rank-medal{display:flex;align-items:center;gap:10px;font-size:15px}
+.rank-medal i{font:600 18px var(--display);width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#273345;color:#c6d2e7;font-style:normal}
+.rank-entry:first-child .rank-medal i{background:#473915;color:#f7ce6c}
+.rank-entry:nth-child(3) .rank-medal i{background:#402e26;color:#e3ab88}
+.rank-entry small{color:var(--muted);font-size:12px}
+.rank-profit{color:var(--green);font:600 clamp(19px,2.4vw,30px) var(--display);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rank-entry .btn{margin-top:auto;white-space:normal;width:100%}
+.rank-state{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px;grid-column:1/-1}
+.rank-footer{margin-top:16px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rank-demo{color:#f6ce69;margin:0 0 14px;font-size:13px}
+#rankDlg{width:min(570px,calc(100% - 30px));max-height:85vh;overflow:auto}
+#rankDlg h3{margin:0 0 8px}
+.rank-diff{max-height:37vh;overflow:auto;margin:14px 0;border:1px solid var(--line);border-radius:12px}
+.rank-diff table{width:100%;border-collapse:collapse;font-size:12px}
+.rank-diff td,.rank-diff th{padding:8px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.rank-diff td:last-child{color:var(--green)}
+.rank-alert{color:#f1bd70;font-size:13px;margin:12px 0}
+.rank-confirm{display:flex;align-items:flex-start;gap:8px;margin:14px 0;font-size:13px}
+.rank-dialog-actions{display:flex;gap:8px;justify-content:flex-end}
+@media (max-width:700px){
+  .rank-cards{grid-template-columns:1fr}
+  .rank-entry{padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
+  .rank-entry .rank-metric{text-align:right}
+  .rank-entry .btn{grid-column:1/-1}
+  .rank-filters{gap:10px}.rank-target{flex-basis:100%}
+  .rank-page{padding:15px}.rank-hero{margin-bottom:16px}
+  .rail a{min-width:0;white-space:nowrap;font-size:9.5px}
+}
+
 #dashView[data-pg="setup"] > [data-pages]:not([data-pages~="setup"]){display:none!important}
 #dashView[data-pg="setup"] > #secHost{margin-bottom:16px}
 #dashView[data-pg="setup"] > #setupBox{margin-top:0}
@@ -2151,8 +2286,9 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
   <a href="#" data-pg="all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>All Ports</a>
   <a href="#" data-pg="port"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>EA Ports</a>
   <a href="#" data-pg="profit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20V10"/><path d="M12 20V4"/><path d="M18 20v-7"/></svg>กำไร</a>
-  <a href="#" data-pg="cfg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>ตั้งค่า</a>
+  <a href="#" data-pg="rank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v7a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4M12 14v5m-4 2h8"/></svg>Rank</a>
   <a href="#" data-pg="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8l4 3 4-6 4 6 4-3-2 10H6z"/></svg>แพ็กเกจ</a>
+  <a href="#" data-pg="cfg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>ตั้งค่า</a>
   <a href="#" data-pg="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>ติดตั้ง</a>
 </nav>
 
@@ -2263,6 +2399,44 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
     <a class="btn small dn-line" href="https://lin.ee/6dAnbt1d" target="_blank" rel="noopener">แจ้งแอดมินทาง LINE</a>
   </div>
   <div class="upd-notice" id="eaUpd" data-pages="port all" hidden></div>
+
+  <section class="card rank-page" id="secRank" data-pages="rank">
+    <div class="rank-hero">
+      <div><h2>อันดับกำไรสูงสุด</h2><p>กำไรปิดจริงย้อนหลัง 7 วัน · 3 อันดับของแต่ละกลุ่ม</p></div>
+      <span class="rank-trophy" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v7a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4M12 14v5m-4 2h8"/></svg></span>
+    </div>
+    <p id="rankDemo" class="rank-demo" hidden>โหมดตัวอย่าง · ข้อมูลสมมติ ไม่ใช่ผลการเทรดจริง</p>
+    <div class="rank-filters">
+      <div><span class="rank-filter-label">เลือก EA</span><div class="rank-group" id="rankEa" aria-label="เลือก EA"><button type="button" data-rank-ea="gm" aria-pressed="true">SG GM</button><button type="button" data-rank-ea="km" aria-pressed="false">SG KM</button></div></div>
+      <div><span class="rank-filter-label">ประเภทบัญชี</span><div class="rank-group" id="rankPort" aria-label="ประเภทบัญชี"><button type="button" data-rank-port="cent" aria-pressed="true">Cent</button><button type="button" data-rank-port="usd" aria-pressed="false">USD</button></div></div>
+    </div>
+    <div class="rank-cards" id="rankCards" aria-live="polite"><div class="rank-state">กำลังโหลดอันดับ…</div></div>
+    <div class="rank-footer"><p class="rank-note">กำไรย้อนหลังทั้งบัญชีไม่ยืนยันผลของชุดค่าปัจจุบันหรือกำไรในอนาคต ไม่เปิดเผยข้อมูลบัญชีของสมาชิก</p><small class="muted" id="rankUpdated"></small></div>
+    <div class="member-rank" id="memberRank">
+      <div class="member-rank-head">
+        <div><h3>กำไรสะสมตามสมาชิก</h3><p class="member-rank-sub">รวมกำไรปิดจริงจากทุกพอร์ตที่มีข้อมูล แยกตามชื่อแสดงผล</p></div>
+        <small class="muted" id="memberUpdated"></small>
+      </div>
+      <div class="member-rank-total">
+        <div class="member-stat"><small>กำไรสะสมรวมทั้งหมด (USD)</small><b id="memberGrand">—</b></div>
+        <div class="member-stat"><small>สมาชิกที่มีข้อมูล</small><b id="memberCount">—</b></div>
+        <div class="member-stat"><small>พอร์ตที่นับรวม</small><b id="memberPorts">—</b></div>
+      </div>
+      <div class="member-tools">
+        <input class="field" type="search" id="memberSearch" placeholder="ค้นหาชื่อสมาชิก" aria-label="ค้นหาชื่อสมาชิก" maxlength="40">
+        <span class="rank-note">กดชื่อสมาชิกเพื่อดูพอร์ตและคัดลอกชุดค่า</span>
+      </div>
+      <div id="memberList" class="member-table-wrap" aria-live="polite"><div class="rank-state">กำลังโหลดกำไรสะสม…</div></div>
+      <div id="memberMoreRow" class="member-pagination" hidden><span id="memberShowing"></span><button type="button" id="memberMore" class="btn small ghost">แสดงเพิ่มเติม</button></div>
+      <div class="member-alias-form">
+        <label><span class="rank-filter-label">ชื่อแสดงผลของคุณในหน้า Rank</span><input class="field" id="memberAlias" autocomplete="off" maxlength="24" placeholder="ตั้งนามแฝง"></label>
+        <button type="button" id="memberAliasSave" class="btn small" disabled>บันทึกชื่อ</button>
+        <small class="member-alias-note">ชื่อแสดงผลจะปรากฏพร้อมยอดกำไรสะสมให้สมาชิกคนอื่นเห็น · ไม่ใช้ชื่อจริงหรือเลขบัญชี · เว้นว่างเพื่อใช้ชื่อระบบ</small>
+        <small class="member-alias-note" id="memberAliasStatus" role="status"></small>
+      </div>
+      <p class="rank-note" style="margin-top:12px">100 USC = 1 USD · นับเฉพาะประวัติกำไรที่ยังจัดเก็บอยู่ (สูงสุด 400 วันต่อพอร์ต) ไม่ใช่ผลกำไรตลอดอายุบัญชี · พอร์ตที่ถูกลบหรือไม่มีข้อมูลจะไม่ถูกนับ</p>
+    </div>
+  </section>
 
   <section class="ports" id="secPorts" data-pages="all">
     <div class="kpis" id="allKpis"></div>
@@ -2746,6 +2920,29 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
   </div>
 </main>
 
+<dialog id="memberPortDlg">
+  <div>
+    <h3 id="memberPortTitle">พอร์ตของสมาชิก</h3>
+    <p class="rank-note" id="memberPortSub">เลือกพอร์ตต้นทางเพื่อดูชุดค่าและนำไปใช้กับพอร์ตของคุณ</p>
+  </div>
+  <div class="member-port-list" id="memberPortList" aria-live="polite"></div>
+  <p class="rank-note">แสดงนามแฝงพอร์ตและข้อมูลกำไรที่ระบบมีเท่านั้น ไม่เปิดเผยเลขบัญชีหรือข้อมูลส่วนตัวของสมาชิก</p>
+  <div class="rank-dialog-actions" style="margin-top:14px"><button type="button" class="btn ghost" id="memberPortClose">กลับไปหน้ารายชื่อ</button></div>
+</dialog>
+
+<dialog id="rankDlg">
+  <div class="rank-dialog-head"><span class="rank-dialog-medal" id="rankDlgMedal" aria-hidden="true">1</span><div><h3 id="rankDlgTitle">ชุดค่าจากอันดับ</h3><p class="rank-note" id="rankDlgTarget"></p></div></div>
+  <label class="rank-modal-target"><span class="rank-filter-label">เลือกพอร์ตของคุณที่จะนำชุดค่าไปใช้</span><select class="field" id="rankTarget"><option value="">ยังไม่เลือกพอร์ต · ดูชุดค่าอย่างเดียว</option></select></label>
+  <p class="rank-note" id="rankReviewCount"></p>
+  <div class="rank-diff" id="rankDiff" aria-live="polite"></div>
+  <div class="rank-copy-tools"><button type="button" class="btn small ghost" id="rankCopy" disabled>คัดลอกชุดค่าเป็นข้อความ</button><small class="muted" id="rankCopyStatus" role="status"></small></div>
+  <textarea class="field" id="rankCopyText" readonly hidden aria-label="ชุดค่าที่คัดลอกได้"></textarea>
+  <p class="rank-alert" id="rankBlock" role="status"></p>
+  <p class="rank-note">คัดลอกเฉพาะค่าที่สมาชิกแก้ไขได้ โดยรักษาล็อตเริ่มต้นและขีดจำกัดความเสี่ยงหลักของพอร์ตปลายทาง ไม่เปิด EA ให้อัตโนมัติ</p>
+  <label class="rank-confirm"><input type="checkbox" id="rankConfirm"> ฉันตรวจสอบค่าที่เปลี่ยนแปลงและเข้าใจความเสี่ยงแล้ว</label>
+  <div class="rank-dialog-actions"><button class="btn ghost" type="button" id="rankClose">ปิด</button><button class="btn primary" type="button" id="rankApply" disabled>คัดลอกค่าไปใช้กับพอร์ต</button></div>
+</dialog>
+
 <dialog id="setDlg">
   <form method="dialog" id="setForm" novalidate>
     <h3>แก้ไขสมาชิก</h3>
@@ -2971,6 +3168,43 @@ function demoApi(action, d) {
       demo.users.push({ id, login: d.login, password: d.password, name: d.name, code });
       return res({ ok: true, token: "demo-" + id });
     }
+
+    if(action==='rank_members'||action==='rank_alias'){
+      const u=uOf(); if(!u)return res({ok:false,error:'กรุณาเข้าสู่ระบบใหม่'});
+      if(action==='rank_alias'){
+        const alias=String(d.alias||'').trim();
+        if(alias&&(!/^[\p{L}\p{M}\p{N}_ -]{2,24}$/u.test(alias)||/\d{7,}/.test(alias)))return res({ok:false,error:'ใช้นามแฝง 2–24 ตัวอักษร ไม่ใส่เบอร์โทรหรือเลขบัญชี'});
+        demoMemberAlias=alias;return res({ok:true});
+      }
+      const samples=demoRankMembers();
+      const rows=samples.map(x=>({...x,total:Math.round((x.cent/100+x.usd)*100)/100})).sort((a,b)=>b.total-a.total);
+      return res({ok:true,rows,total:Math.round(rows.reduce((s,x)=>s+x.total,0)*100)/100,memberCount:rows.length,portCount:rows.reduce((s,x)=>s+x.centPorts+x.usdPorts,0),time:Date.now(),myAlias:demoMemberAlias,defaultAlias:'สมาชิก-DEMO'});
+    }
+
+    if(action==='rank_member_ports'){const u=uOf(); if(!u)return res({ok:false,error:'กรุณาเข้าสู่ระบบใหม่'});return res(demoRankMemberPorts(d.memberKey)||{ok:false,error:'ไม่พบสมาชิกนี้'});}
+    if (['rank_list','rank_preview','rank_apply'].includes(action)) {
+      const u=uOf(); if(!u) return res({ok:false,error:'กรุณาเข้าสู่ระบบใหม่'});
+      if(!['gm','km'].includes(d.ea)||!['cent','usd'].includes(d.port)) return res({ok:false,error:'กลุ่มไม่ถูกต้อง'});
+      const factor=(d.port==='cent'?100:1)*(d.ea==='km'?0.85:1);
+      const profits=[486.52,325.87,198.31].map(p=>p*factor);
+      if(action==='rank_list') return res({ok:true,time:Date.now(),days:7,rows:profits.map((p,i)=>({id:'demo-'+i,rank:i+1,profit:p,time:Date.now(),ea:d.ea,port:d.port}))});
+      const fromMember=d.scope==='member', memberPort=fromMember?demoRankMemberPorts(d.memberKey)?.rows.find(x=>x.id===d.id&&x.ea===d.ea&&x.port===d.port):null;
+      if(fromMember?!memberPort:!/^demo-[0-2]$/.test(d.id))return res({ok:false,error:'ไม่พบชุดค่าของพอร์ตนี้'});
+      const i=fromMember?(Number(d.id.split('-').pop())-1)%3:Number(d.id.slice(-1)),values={dailyOn:true,dailyPct:[5,3,2][i],timeOn:[true,false,true][i],brk1On:[true,false,false][i],brk1Start:['19:00','20:00','21:00'][i],brk1End:['21:00','22:00','23:00'][i]};
+      const settings=Object.keys(values).sort().map(key=>({key,value:values[key]}));
+      const base={ok:true,settings,rank:fromMember?null:i+1,profit:fromMember?memberPort.week:profits[i],total:fromMember?memberPort.total:null,changes:[],reviewed:false,block:'เลือกพอร์ตที่จะนำชุดค่าไปใช้'};
+      if(action==='rank_preview'&&!d.code)return res(base);
+      const lic=L.find(l=>(u.codes||[u.code]).includes(l.code)&&l.code===d.code);
+      if(!lic || (lic.ea==='km'?'km':'gm')!==d.ea || lic.port!==d.port) return res({ok:false,error:'พอร์ตไม่ตรงกับชุดค่า'});
+      const defaults={dailyOn:false,dailyPct:0,timeOn:false,brk1On:false,brk1Start:'00:00',brk1End:'00:00'};
+      const current=Object.assign({},defaults,lic.settings||{});
+      const changes=settings.filter(c=>String(current[c.key])!==String(c.value)).map(c=>({key:c.key,old:current[c.key],value:c.value}));
+      const ticket=JSON.stringify([d.scope||'top',d.memberKey||'',d.id,d.code,changes]);
+      if(action==='rank_preview') return res({...base,reviewed:true,changes,block:'',expires:Date.now()+300000,ticket});
+      if(d.confirm!==true || d.ticket!==ticket||d.expires<Date.now()) return res({ok:false,error:'กรุณาตรวจสอบชุดค่าใหม่'});
+      lic.settings=Object.assign({},lic.settings,values); return res({ok:true,changed:changes.length,settings:lic.settings});
+    }
+
     if (["me", "user_port", "user_ea", "user_lot", "user_settings", "user_balanced", "user_preset", "claim_code", "pay_submit", "port_add", "port_rename", "port_close", "host_set", "host_stop", "ea_toggle", "port_order", "google_link"].includes(action)) {
       const u = uOf(); if (!u) return res({ ok: false, error: "กรุณาเข้าสู่ระบบใหม่" });
       u.codes = u.codes || [u.code];
@@ -3238,6 +3472,7 @@ $("adminForm").addEventListener("submit", async e => {
 });
 
 function logout(msg) {
+  rankClear();
   clearInterval(fastTimer);
   clearInterval(timer);
   clearInterval(connRetry);
@@ -3570,6 +3805,7 @@ function renderHedge(S, fl) {
 }
 const ordTxt = n => n + (n === 1 ? " Order" : " Orders");
 function renderDash() {
+  if (curPage === "rank") rankFillTargets();
   renderDigitNotice();
   renderHost();
   if (dashData.pay && dashData.pay.qrMode === "image") preloadStaticQr();
@@ -4552,8 +4788,271 @@ function renderNews() {
 
 
 /* ============ หน้า: ทุกพอร์ต / พอร์ต / กำไร / ตั้งค่า / แพ็กเกจ ============ */
-const PAGES = { all: "All Ports", port: "EA Ports", profit: "กำไร", cfg: "ตั้งค่า EA", plan: "แพ็กเกจ", setup: "ติดตั้ง" };
+/* ============ Rank ============ */
+let demoMemberAlias='';
+function demoRankMembers(){
+  return [
+    {memberKey:'demo-member-0',alias:'Shark Alpha',cent:185245,centPorts:3,usd:765.28,usdPorts:2},
+    {memberKey:'demo-member-1',alias:'Gold Rider',cent:98250,centPorts:2,usd:325.90,usdPorts:1},
+    {memberKey:'demo-member-2',alias:demoMemberAlias||'สมาชิก-DEMO',cent:64250,centPorts:2,usd:196.40,usdPorts:2,mine:true},
+    {memberKey:'demo-member-3',alias:'Ocean Wave',cent:18000,centPorts:1,usd:112.56,usdPorts:1},
+    {memberKey:'demo-member-4',alias:'Blue Fin',cent:0,centPorts:0,usd:64.14,usdPorts:1},
+    {memberKey:'demo-member-5',alias:'Silver Reef',cent:-2840,centPorts:1,usd:0,usdPorts:0}
+  ];
+}
+function demoRankMemberPorts(key){
+  const m=demoRankMembers().find(x=>x.memberKey===key);
+  if(!m)return null;
+  let n=0;
+  const rows=['cent','usd'].flatMap(port=>{
+    const count=m[port+'Ports'], total=m[port];let used=0;
+    return Array.from({length:count},(_,i)=>{
+      const amount=i===count-1?Math.round((total-used)*100)/100:Math.round(total*(count-i)/(count*(count+1)/2)*100)/100;
+      used+=amount;n++;
+      return {id:key+'-port-'+n,label:'พอร์ต '+n,ea:n%2===1?'gm':'km',port,total:amount,week:Math.round(amount*0.25*100)/100,copyable:true};
+    });
+  });
+  return {ok:true,alias:m.alias,rows,time:Date.now()};
+}
+
+let rankEa = 'gm', rankPort = 'cent', rankSeq = 0, rankReviewSeq = 0, rankReviewData = null, rankCache = new Map(), rankOwner = null, rankSelection=null, rankApplying=false;
+function rankGroupData() { return { ea:rankEa, port:rankPort }; }
+function rankClear() {
+  rankSeq++; rankReviewSeq++; rankReviewData = null; rankOwner = null; rankCache.clear(); rankSelection=null; rankApplying=false;
+  memberRankReset();
+  if ($('rankDlg').open) $('rankDlg').close();
+}
+function rankTargets() {
+  const list = dashData && dashData.ports || [];
+  const g=rankSelection?.context?.group||rankGroupData();
+  return list.filter(p => eaKindOf(p) === g.ea && p.port === g.port && p.status === 'active' && p.plan !== 'none' && p.expires >= Date.now());
+}
+function rankFillTargets() {
+  const el = $('rankTarget'), old = el.value, list = rankTargets();
+  const selected = list.some(p=>p.code===old) ? old : '';
+  const html = '<option value="">'+(list.length?'ยังไม่เลือกพอร์ต · ดูชุดค่าอย่างเดียว':'ไม่มีพอร์ตที่ตรงกัน · ดูชุดค่าได้')+'</option>'+list.map(p=>'<option value="'+esc(p.code)+'">'+esc(p.label || 'พอร์ต')+'</option>').join('');
+  if (el._rankHTML !== html) { el.innerHTML = html; el._rankHTML = html; }
+  el.value = selected; el.disabled = rankApplying || !list.length;
+  if(old!==selected && rankReviewData){$('rankConfirm').checked=false;rankEnableConfirm();}
+}
+function rankRender(r) {
+  $('rankUpdated').textContent = r.time ? 'อัปเดตล่าสุด '+new Date(r.time).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
+  const unit = rankPort === 'cent' ? 'USC' : 'USD';
+  $('rankCards').innerHTML = !r.rows?.length ? '<div class="rank-state">ยังไม่มีพอร์ตที่มีกำไรและข้อมูลตรงตามเงื่อนไข</div>' : r.rows.slice(0,3).map((x,i)=>'<button type="button" class="rank-entry" data-rank-id="'+esc(x.id)+'" data-rank-index="'+(i+1)+'" aria-label="ดูชุดค่าจากอันดับ '+(i+1)+'"><span class="rank-card-head"><span class="rank-medal"><i>'+ (i+1) +'</i><b>อันดับ '+(i+1)+'</b></span><small>SG '+rankEa.toUpperCase()+' · '+(rankPort==='cent'?'Cent':'USD')+'</small></span><span class="rank-metric"><small>กำไรปิดจริง 7 วัน</small><strong class="rank-profit">+'+esc(fmt(x.profit))+' <small>'+unit+'</small></strong></span><span class="btn '+(i===0?'primary':'ghost')+' rank-card-action">ดูชุดค่าและคัดลอก</span></button>').join('');
+}
+async function rankLoad(force=false) {
+  if (session.mode!=='user' || !session.token) return;
+  if (rankOwner!==session.token) { rankClear(); rankOwner=session.token; }
+  const owner=session.token, seq=++rankSeq, g=rankGroupData(), key=g.ea+'_'+g.port;
+  $('rankDemo').hidden=!!API_URL;
+  rankFillTargets();
+  const cached=rankCache.get(key);
+  if (!force && cached && Date.now()-cached.at<90000) { rankRender(cached.r); return; }
+  $('rankUpdated').textContent='';
+  $('rankCards').innerHTML='<div class="rank-state">กำลังโหลดอันดับ…</div>';
+  const r=await api('rank_list',{token:owner,...g});
+  if (owner!==session.token || seq!==rankSeq) return;
+  if (!r.ok) { $('rankCards').innerHTML='<div class="rank-state">'+esc(r.error || 'โหลดอันดับไม่ได้')+'<br><button class="btn small ghost" type="button" data-rank-retry>ลองใหม่</button></div>'; return; }
+  rankCache.set(key,{at:Date.now(),r}); rankRender(r);
+}
+function rankSetGroup(ea,port) {
+  rankEa=ea; rankPort=port;
+  document.querySelectorAll('[data-rank-ea]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rankEa===ea)));
+  document.querySelectorAll('[data-rank-port]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rankPort===port)));
+  rankLoad();
+}
+function rankValue(field,v) {
+  if (v===true) return 'เปิด'; if (v===false) return 'ปิด';
+  if (field && field[1]==='sel' && Array.isArray(field[4])) { const hit=field[4].find(x=>String(x[0])===String(v)); if(hit) return hit[1]; }
+  return String(v ?? '—');
+}
+function rankEnableConfirm() {
+  const x=rankReviewData;
+  $('rankApply').disabled=!(x && !rankApplying && x.r.reviewed && x.args.code && x.args.code===$('rankTarget').value && x.r.changes.length && !x.r.block && $('rankConfirm').checked);
+}
+function rankResetReview() {
+  rankReviewData=null; $('rankConfirm').checked=false; $('rankConfirm').disabled=true; $('rankCopy').disabled=true; $('rankCopyStatus').textContent=''; $('rankCopyText').hidden=true; $('rankCopyText').value=''; $('rankReviewCount').textContent=''; rankEnableConfirm();
+}
+async function rankPreview(id,index,context=null) {
+  if(rankApplying || session.mode!=='user'||!session.token) return;
+  if(!$('rankDlg').open){
+    rankSelection={id,index,context};
+    rankFillTargets(); $('rankTarget').value='';
+    $('rankClose').disabled=false; $('rankApply').textContent='คัดลอกค่าไปใช้กับพอร์ต';
+    $('rankDlg').showModal();
+  } else if(!rankSelection || rankSelection.id!==id) { rankSelection={id,index,context}; $('rankTarget').value=''; }
+  context=rankSelection?.context||null;
+  const fromMember=context?.scope==='member';
+  const owner=session.token, seq=++rankReviewSeq, g=context?.group||rankGroupData(), code=$('rankTarget').value;
+  rankResetReview();
+  $('rankDlgMedal').textContent=fromMember?String(context.alias).charAt(0).toUpperCase():String(index); $('rankDlgTitle').textContent=fromMember?'ชุดค่าของ '+context.alias+' · '+context.label:'ชุดค่าจากอันดับ '+index;
+  $('rankDlgTarget').textContent='SG '+g.ea.toUpperCase()+' · '+(g.port==='cent'?'Cent':'USD');
+  $('rankDiff').textContent='กำลังโหลดชุดค่า…'; $('rankBlock').textContent='';
+  const args={token:owner,...g,id,code,...(fromMember?{scope:'member',memberKey:context.memberKey}:{})};
+  const r=await api('rank_preview',args);
+  if(seq!==rankReviewSeq || owner!==session.token || !$('rankDlg').open || code!==$('rankTarget').value) return;
+  if(!r.ok || !Array.isArray(r.settings)){ $('rankDiff').textContent='ไม่สามารถแสดงชุดค่าได้'; $('rankBlock').textContent=r.error || 'กรุณาโหลดอันดับใหม่'; return; }
+  const actualRank=r.rank||index;
+  rankSelection={id,index:actualRank,context};
+  if(!fromMember){$('rankDlgMedal').textContent=String(actualRank); $('rankDlgTitle').textContent='ชุดค่าจากอันดับ '+actualRank;}
+  if(Number.isFinite(r.profit))$('rankDlgTarget').textContent+=' · กำไร 7 วัน '+memberMoney(r.profit,g.port==='cent'?'USC':'USD');
+  if(fromMember&&Number.isFinite(r.total))$('rankDlgTarget').textContent+=' · สะสม '+memberMoney(r.total,g.port==='cent'?'USC':'USD');
+  const fields=CFG_GROUPS.flatMap(x=>x.fields||[]);
+  const changes=new Map(r.changes.map(c=>[c.key,c]));
+  $('rankReviewCount').textContent=r.settings.length+' ค่าที่คัดลอกได้'+(r.reviewed?' · เปลี่ยนจากค่าเดิม '+r.changes.length+' รายการ':'');
+  $('rankDiff').innerHTML=r.settings.length?'<table><thead><tr><th>ค่าตั้ง</th><th>ค่าพอร์ตของคุณ</th><th>'+(fromMember?'ชุดค่าพอร์ตต้นทาง':'ชุดค่าอันดับ '+esc(actualRank))+'</th></tr></thead><tbody>'+r.settings.map(c=>{
+    const f=fields.find(x=>x[0]===c.key),change=changes.get(c.key);
+    const old=change?change.old:r.reviewed?c.value:null;
+    return '<tr'+(change?' class="rank-changed"':'')+'><td>'+esc(f?f[3]:c.key)+'</td><td>'+esc(rankValue(f,old))+'</td><td>'+esc(rankValue(f,c.value))+'</td></tr>';
+  }).join('')+'</tbody></table>':'<p class="rank-note" style="padding:12px">ไม่มีค่าที่คัดลอกได้</p>';
+  $('rankBlock').textContent=r.block || (r.changes.length?'ตรวจสอบค่าที่เปลี่ยนแปลงก่อนคัดลอก':'พอร์ตนี้ใช้ชุดค่าเดียวกันอยู่แล้ว');
+  rankReviewData={r,args,owner,seq}; $('rankCopy').disabled=!r.settings.length; $('rankConfirm').disabled=!r.reviewed||!!r.block||!r.changes.length;
+  rankEnableConfirm();
+}
+function rankSettingsText(x) {
+  return JSON.stringify(Object.fromEntries(x.r.settings.map(c=>[c.key,c.value])),null,2);
+}
+async function rankCopy() {
+  const x=rankReviewData;if(!x||x.owner!==session.token||x.seq!==rankReviewSeq||!x.r.settings.length)return;
+  const value=rankSettingsText(x),el=$('rankCopyText');
+  el.value=value;
+  try{
+    if(typeof navigator==='undefined'||!navigator.clipboard?.writeText)throw Error('clipboard');
+    await navigator.clipboard.writeText(value);
+    if(x.seq===rankReviewSeq && x.owner===session.token)$('rankCopyStatus').textContent='คัดลอกข้อความแล้ว';
+  }catch(e){
+    if(x.seq!==rankReviewSeq||x.owner!==session.token)return;
+    el.hidden=false;el.focus();el.select();$('rankCopyStatus').textContent='เลือกข้อความแล้ว กด Ctrl+C เพื่อคัดลอก';
+  }
+}
+async function rankApply() {
+  const x=rankReviewData;
+  if(!x || rankApplying || !$('rankConfirm').checked || x.r.block || !x.r.reviewed || !x.args.code || x.args.code!==$('rankTarget').value || x.owner!==session.token || x.seq!==rankReviewSeq || $('rankApply').disabled) return;
+  rankApplying=true; $('rankApply').disabled=true; $('rankClose').disabled=true; $('rankConfirm').disabled=true; $('rankTarget').disabled=true; $('rankApply').textContent='กำลังบันทึก…';
+  const r=await api('rank_apply',{...x.args,confirm:true,ticket:x.r.ticket,expires:x.r.expires});
+  if(x.seq!==rankReviewSeq || x.owner!==session.token) return;
+  rankApplying=false; $('rankClose').disabled=false; $('rankApply').textContent='คัดลอกค่าไปใช้กับพอร์ต'; rankFillTargets();
+  rankReviewData=null; $('rankConfirm').checked=false; $('rankCopy').disabled=true;
+  if(!r.ok){ $('rankBlock').textContent=(r.error || 'บันทึกไม่สำเร็จ')+' · ปิดหน้าต่างแล้วตรวจสอบใหม่'; return; }
+  if(typeof meCacheKey==='function'&&typeof store!=='undefined')store.del(meCacheKey(x.args.code));
+  $('rankDlg').close(); toast('คัดลอกและบันทึกชุดค่าแล้ว '+r.changed+' รายการ'); await loadMe(false);
+}
+$('rankEa').addEventListener('click',e=>{const b=e.target.closest('[data-rank-ea]'); if(b && b.dataset.rankEa!==rankEa) rankSetGroup(b.dataset.rankEa,rankPort);});
+$('rankPort').addEventListener('click',e=>{const b=e.target.closest('[data-rank-port]'); if(b && b.dataset.rankPort!==rankPort) rankSetGroup(rankEa,b.dataset.rankPort);});
+$('rankCards').addEventListener('click',e=>{const b=e.target.closest('[data-rank-id]'); if(b&&!b.disabled) rankPreview(b.dataset.rankId,Number(b.dataset.rankIndex)); if(e.target.closest('[data-rank-retry]')) rankLoad(true);});
+$('rankTarget').addEventListener('change',()=>{if(rankSelection&&!rankApplying)rankPreview(rankSelection.id,rankSelection.index,rankSelection.context);});
+$('rankClose').addEventListener('click',()=>{if(!rankApplying)$('rankDlg').close();});
+$('rankDlg').addEventListener('cancel',e=>{if(rankApplying)e.preventDefault();});
+$('rankDlg').addEventListener('close',()=>{rankReviewSeq++;rankReviewData=null;rankSelection=null;});
+$('rankConfirm').addEventListener('change',rankEnableConfirm);
+$('rankCopy').addEventListener('click',rankCopy);
+$('rankApply').addEventListener('click',rankApply);
+
+/* ============ cumulative member profit ============ */
+let memberRankData=null, memberRankAt=0, memberRankOwner=null, memberRankFlight=null, memberRankSeq=0, memberRankLimit=20, memberAliasBusy=false;
+function memberRankReset(){
+  memberPortReset();
+  memberRankSeq++; memberRankData=null; memberRankAt=0; memberRankOwner=null; memberRankFlight=null; memberRankLimit=20; memberAliasBusy=false;
+  $('memberSearch').value=''; $('memberAlias').value=''; $('memberAliasSave').disabled=true;
+  $('memberAliasStatus').textContent=''; $('memberUpdated').textContent='';
+  ['memberGrand','memberCount','memberPorts'].forEach(id=>{$(id).textContent='—';$(id).className='';});
+  $('memberList').innerHTML='<div class="rank-state">กำลังโหลดกำไรสะสม…</div>'; $('memberMoreRow').hidden=true;
+}
+function memberMoney(v,unit){
+  const n=Number(v); if(!Number.isFinite(n)) return '—';
+  const rounded=Math.round(n*100)/100;
+  return (rounded>0?'+':rounded<0?'−':'')+fmt(Math.abs(rounded))+' '+unit;
+}
+function memberMoneyClass(v){return Number(v)>0?'member-pos':Number(v)<0?'member-neg':'member-zero';}
+function memberRankRender(){
+  const d=memberRankData;if(!d)return;
+  $('memberGrand').textContent=memberMoney(d.total,'USD'); $('memberGrand').className=memberMoneyClass(d.total);
+  $('memberCount').textContent=String(d.memberCount); $('memberPorts').textContent=String(d.portCount);
+  $('memberUpdated').textContent=d.time?'อัปเดตล่าสุด '+new Date(d.time).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  const q=$('memberSearch').value.trim().toLocaleLowerCase();
+  const rows=d.rows.filter(x=>String(x.alias).toLocaleLowerCase().includes(q)), page=rows.slice(0,memberRankLimit);
+  $('memberList').innerHTML=page.length?'<table class="member-table"><thead><tr><th scope="col">สมาชิก</th><th scope="col">Cent<br>(USC)</th><th scope="col">USD</th><th scope="col">รวม (USD)</th></tr></thead><tbody>'+page.map(x=>{
+    return '<tr data-member-key="'+esc(x.memberKey)+'"'+(x.mine?' class="member-own"':'')+'><td><button type="button" class="member-row-button" aria-label="ดูพอร์ตของ '+esc(x.alias)+'"><span class="member-avatar" aria-hidden="true">'+esc(String(x.alias).charAt(0).toUpperCase())+'</span><span><strong>'+esc(x.alias)+'</strong>'+(x.mine?'<small>คุณ</small>':'')+'</span><span class="member-arrow" aria-hidden="true">›</span></button></td>'+
+    '<td><strong class="'+memberMoneyClass(x.cent)+'">'+esc(x.centPorts?memberMoney(x.cent,''):'—')+'</strong><small>'+esc(x.centPorts)+' พอร์ต</small></td>'+
+    '<td><strong class="'+memberMoneyClass(x.usd)+'">'+esc(x.usdPorts?memberMoney(x.usd,''):'—')+'</strong><small>'+esc(x.usdPorts)+' พอร์ต</small></td>'+
+    '<td><strong class="'+memberMoneyClass(x.total)+'">'+esc(memberMoney(x.total,''))+'</strong></td></tr>';
+  }).join('')+'</tbody></table>':'<div class="rank-state">'+(q?'ไม่พบชื่อสมาชิก':'ยังไม่มีข้อมูลกำไรสะสม')+'</div>';
+  $('memberMoreRow').hidden=rows.length===0; $('memberShowing').textContent='แสดง '+page.length+' จาก '+rows.length+' สมาชิก'; $('memberMore').hidden=page.length>=rows.length;
+}
+async function memberRankLoad(force=false){
+  if(session.mode!=='user'||!session.token)return;
+  if(memberRankOwner!==session.token){memberRankReset();memberRankOwner=session.token;}
+  if(!force&&memberRankData&&Date.now()-memberRankAt<120000){memberRankRender();return;}
+  if(memberRankFlight&&!force)return memberRankFlight;
+  const owner=session.token,seq=++memberRankSeq;
+  if(!memberRankData)$('memberList').innerHTML='<div class="rank-state">กำลังโหลดกำไรสะสม…</div>';
+  const run=(async()=>{
+    const r=await api('rank_members',{token:owner});
+    if(owner!==session.token||seq!==memberRankSeq)return;
+    if(!r.ok){$('memberList').innerHTML='<div class="rank-state">'+esc(r.error||'โหลดข้อมูลไม่สำเร็จ')+' <button type="button" class="btn small ghost" data-member-retry>ลองใหม่</button></div>';return;}
+    memberRankData=r; memberRankAt=Date.now(); $('memberAlias').value=r.myAlias||''; $('memberAlias').placeholder=r.defaultAlias||'ตั้งนามแฝง'; $('memberAliasSave').disabled=false; memberRankRender();
+  })();
+  memberRankFlight=run;
+  try{await run;}finally{if(memberRankFlight===run)memberRankFlight=null;}
+}
+async function memberAliasSave(){
+  if(memberAliasBusy||!memberRankData||memberRankOwner!==session.token)return;
+  const alias=$('memberAlias').value.trim(),owner=session.token;
+  if(alias&&(!/^[\p{L}\p{M}\p{N}_ -]{2,24}$/u.test(alias)||/\d{7,}/.test(alias))){$('memberAliasStatus').textContent='ใช้นามแฝง 2–24 ตัวอักษร ไม่ใส่เบอร์โทรหรือเลขบัญชี';return;}
+  memberAliasBusy=true;$('memberAliasSave').disabled=true;$('memberAliasStatus').textContent='กำลังบันทึก…';
+  const r=await api('rank_alias',{token:owner,alias});
+  if(owner!==session.token)return;
+  memberAliasBusy=false;$('memberAliasSave').disabled=false;
+  if(!r.ok){$('memberAliasStatus').textContent=r.error||'บันทึกไม่สำเร็จ';return;}
+  $('memberAliasStatus').textContent='บันทึกชื่อแสดงผลแล้ว';await memberRankLoad(true);
+}
+$('memberSearch').addEventListener('input',()=>{memberRankLimit=20;memberRankRender();});
+$('memberMore').addEventListener('click',()=>{memberRankLimit+=20;memberRankRender();});
+$('memberList').addEventListener('click',e=>{if(e.target.closest('[data-member-retry]')){memberRankLoad(true);return;}const row=e.target.closest('[data-member-key]');if(row)memberPortOpen(row.dataset.memberKey);});
+$('memberAliasSave').addEventListener('click',memberAliasSave);
+
+/* ============ member portfolio drill-down ============ */
+let memberPortSeq=0,memberPortData=null,memberPortOwner=null;
+function memberPortReset(){
+  memberPortSeq++;memberPortData=null;memberPortOwner=null;
+  if($('memberPortDlg').open)$('memberPortDlg').close();
+}
+async function memberPortOpen(key){
+  if(session.mode!=='user'||!session.token||!memberRankData)return;
+  const member=memberRankData.rows.find(x=>x.memberKey===key);
+  if(!member)return;
+  const owner=session.token,seq=++memberPortSeq;
+  memberPortData=null;memberPortOwner=owner;
+  $('memberPortTitle').textContent='พอร์ตของ '+member.alias;
+  $('memberPortSub').textContent='กำไรสะสมรวม '+memberMoney(member.total,'USD')+' · เลือกพอร์ตต้นทางด้านล่าง';
+  $('memberPortList').innerHTML='<div class="rank-state">กำลังโหลดพอร์ตสมาชิก…</div>';
+  if(!$('memberPortDlg').open)$('memberPortDlg').showModal();
+  const r=await api('rank_member_ports',{token:owner,memberKey:key});
+  if(owner!==session.token||seq!==memberPortSeq||!$('memberPortDlg').open)return;
+  if(!r.ok){$('memberPortList').innerHTML='<div class="rank-state">'+esc(r.error||'โหลดพอร์ตไม่สำเร็จ')+' <button type="button" class="btn small ghost" data-member-port-retry="'+esc(key)+'">ลองใหม่</button></div>';return;}
+  memberPortData={key,alias:r.alias||member.alias,rows:r.rows||[]}; $('memberPortTitle').textContent='พอร์ตของ '+memberPortData.alias;
+  $('memberPortList').innerHTML=memberPortData.rows.length?memberPortData.rows.map(x=>{
+    const unit=x.port==='cent'?'USC':'USD';
+    return '<article class="member-port-card"><div><b>'+esc(x.label)+'</b><span class="member-port-meta">SG '+esc(x.ea.toUpperCase())+' · '+(x.port==='cent'?'Cent':'USD')+' · 7 วัน '+esc(memberMoney(x.week,unit))+'</span></div><div class="member-port-profit"><small>กำไรสะสม</small><strong class="'+memberMoneyClass(x.total)+'">'+esc(memberMoney(x.total,unit))+'</strong></div><button type="button" class="btn '+(x.copyable?'primary':'ghost')+'" data-member-port-id="'+esc(x.id)+'" '+(x.copyable?'':'disabled')+'>'+(x.copyable?'ดูและคัดลอกชุดค่าพอร์ตนี้':'ชุดค่ายังไม่พร้อมให้คัดลอก')+'</button></article>';
+  }).join(''):'<div class="rank-state">ยังไม่มีข้อมูลพอร์ตของสมาชิกนี้</div>';
+}
+function memberPortSelect(id){
+  if(!memberPortData||memberPortOwner!==session.token)return;
+  const x=memberPortData.rows.find(p=>p.id===id&&p.copyable);if(!x)return;
+  return rankPreview(x.id,null,{scope:'member',memberKey:memberPortData.key,alias:memberPortData.alias,label:x.label,group:{ea:x.ea,port:x.port}});
+}
+$('memberPortList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-member-port-id]');if(b&&!b.disabled)memberPortSelect(b.dataset.memberPortId);
+  const retry=e.target.closest('[data-member-port-retry]');if(retry)memberPortOpen(retry.dataset.memberPortRetry);
+});
+$('memberPortClose').addEventListener('click',()=> $('memberPortDlg').close());
+$('memberPortDlg').addEventListener('close',()=>{memberPortSeq++;memberPortData=null;memberPortOwner=null;});
+
+
+
+const PAGES = { all: "All Ports", port: "EA Ports", profit: "กำไร", rank: "Rank", plan: "แพ็กเกจ", cfg: "ตั้งค่า EA", setup: "ติดตั้ง" };
 const PAGE_SUB = {
+  rank: "จัดอันดับกำไรปิดจริง 7 วัน และเลือกชุดค่าที่ตรงกับพอร์ตของคุณ",
   all: "ภาพรวมทุกพอร์ตของคุณ แตะพอร์ตเพื่อดูรายละเอียด",
   port: "กราฟสด ไม้ที่เปิดอยู่ และสถานะ EA ของพอร์ตนี้",
   profit: "กำไรที่ปิดแล้วรายวัน เลือกดูรายสัปดาห์หรือช่วงที่กำหนดได้",
@@ -4573,6 +5072,7 @@ function setPage(pg, opts = {}) {
   $("dashView").dataset.pg = pg;
   document.querySelectorAll(".rail a[data-pg]").forEach(a => a.classList.toggle("active", a.dataset.pg === pg && !a.dataset.open));
   pageTitle(); renderEaUpd();
+  if (pg === "rank") rankLoad().finally(()=>{if(curPage==="rank")memberRankLoad();});
   if (opts.open) { const t = $(opts.open); if (t) { if (t.tagName === "DETAILS") t.open = true; setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 30); } }
   else if (!opts.keepScroll) window.scrollTo({ top: 0 });
   if (pg === "setup" && !setupTouched) $("setupBox").open = !(dashData && dashData.hosting);
@@ -4586,7 +5086,7 @@ function initPage() {
   if (curPage) return;
   const n = (dashData && dashData.ports || []).length;
   const saved = store.get("gs_page");
-  setPage(n === 0 ? "all" : saved && PAGES[saved] ? saved : (n >= 2 ? "all" : "port"), { keepScroll: true });
+  setPage(saved === "rank" ? "rank" : n === 0 ? "all" : saved && PAGES[saved] ? saved : (n >= 2 ? "all" : "port"), { keepScroll: true });
 }
 
 /* ============ แพ็กเกจ / พอร์ต / ชำระเงิน ============ */
