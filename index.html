@@ -2261,6 +2261,16 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
 .ai-trade-more select option{background:#0b1220;color:#e8eef7}
 .ai-trade-rules{margin:0;padding-left:18px;display:grid;gap:4px;font-size:13px;line-height:1.55;color:var(--muted)}
 .ai-warning.ai-live{border-color:rgba(73,210,170,.5);background:rgba(73,210,170,.08)}.ai-warning[hidden]{display:none}
+.ai-port-row{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.ai-port-sig{display:grid;gap:2px;min-width:130px}.ai-port-sig small{color:var(--muted);font-size:12px}.ai-port-sig strong{font-size:22px;font-weight:600}
+.ai-port-sum{flex:1 1 320px;margin:0;color:var(--muted);font-size:13.5px;line-height:1.6}
+/* พอร์ตที่ใช้ AI Trading: ใช้กราฟเดิมเต็มความกว้าง · ซ่อนส่วนที่เป็นของ EA (ตะกร้า / กราฟพอร์ต / กำไรที่ปิด / แถบค่าตั้ง) */
+#dashView[data-pg="port"] > #secAIPort{order:12;margin-top:16px}
+#dashView[data-pg="port"].aimode > #secLive{grid-column:1 / -1}
+#dashView[data-pg="port"].aimode > #secNews{display:none!important}
+#dashView[data-pg="port"].aimode > #secBasket,#dashView[data-pg="port"].aimode > #secChart,#dashView[data-pg="port"].aimode > #secProfit,#dashView[data-pg="port"].aimode > #setStrip,#dashView[data-pg="port"].aimode > #portSetupNote{display:none!important}
+#dashView.aimode #secLive .seg button[data-ltf="5"]{display:none}
+.ptab .ai-x{margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:600;color:#E9C46A;border:1px solid rgba(233,196,106,.45)}
 .ai-pos{display:grid;gap:6px}.ai-pos:empty{display:none}
 .ai-pos-row{display:grid;grid-template-columns:64px 70px 1fr 1fr 1fr 90px;gap:8px;align-items:center;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px;font-variant-numeric:tabular-nums}
 .ai-pos-row.h{background:none;color:var(--muted);font-size:12px;padding-bottom:0}
@@ -2673,14 +2683,8 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
 
   <section class="card ai-port" id="secAIPort" data-pages="port" hidden>
     <div class="ai-head"><div><h2>AI Trading</h2><p id="aiPortSub">พอร์ตนี้เชื่อม AI Trading</p></div><span class="ai-pill" id="aiPortState">—</span></div>
-    <div class="ai-metrics">
-      <div><small>Balance</small><strong id="aiPortBal">—</strong></div>
-      <div><small>Equity</small><strong id="aiPortEq">—</strong></div>
-      <div><small>สัญญาณ AI ล่าสุด</small><strong id="aiPortSig">—</strong></div>
-      <div><small>ออเดอร์ของ AI</small><strong id="aiPortN">—</strong></div>
-    </div>
+    <div class="ai-port-row"><div class="ai-port-sig"><small>สัญญาณ AI ล่าสุด</small><strong id="aiPortSig">—</strong></div><p id="aiPortSum" class="ai-port-sum"></p></div>
     <p id="aiPortLast" class="ai-port-last"></p>
-    <div class="ai-pos" id="aiPortPos"></div>
     <div class="ai-footer"><small id="aiPortFresh">—</small><button type="button" class="btn small" id="aiPortOpen">เปิดหน้า AI Trading</button></div>
   </section>
   <section class="card" id="secOverview" data-pages="port">
@@ -4000,6 +4004,7 @@ const ordTxt = n => n + (n === 1 ? " Order" : " Orders");
 function renderDash() {
   if (aiVisible()) aiLoad();
   if (curPage === "rank") rankFillTargets();
+  $("dashView").classList.toggle("aimode", aiInject());      // พอร์ตนี้ใช้ AI Trading → ป้อนข้อมูล AI เข้าโครงเดิมของหน้า
   renderDigitNotice();
   renderHost();
   if (dashData.pay && dashData.pay.qrMode === "image") preloadStaticQr();
@@ -4007,7 +4012,8 @@ function renderDash() {
   const { license: L, snapshot: S, settings: C } = dashData;
   renderPlan(); renderPort(); renderEaSwitch(); pageTitle(); renderEaUpd();
   $("lCur").textContent = L.currency || "–";
-  if (S) {
+  if (S && S.ai) aiDashPaint(S);
+  else if (S) {
     const fl = S.equity - S.balance;
     $("dBal").textContent = fmt(S.balance);
     $("dEq").textContent = fmt(S.equity);
@@ -5277,6 +5283,50 @@ function aiTradeText(t){
   return `รอบล่าสุด: ไม่เปิดออเดอร์ · ${t.reason||""}${when}`;
 }
 $("aiPortOpen").addEventListener("click",()=>setPage("ai"));
+/* ===== พอร์ตที่ใช้ AI Trading: ป้อนข้อมูลจาก Agent เข้าโครงเดิมของหน้า EA Ports (สถานะ / กราฟ / Positions) ===== */
+let aiLabelNow="",aiDashSig="",aiMark={};
+try{aiMark=JSON.parse(store.get("gs_ai_ports")||"{}")||{};}catch(e){aiMark={};}
+function aiPortOn(){const d=aiData,L=dashData&&dashData.license;return !!(d&&d.ok&&d.configured&&aiCtx&&L&&aiCtx.code===L.code&&session&&session.port===L.code);}
+function aiWorking(d){const r=d&&d.result;return !!(d&&d.ok&&d.configured&&d.auto&&d.agentOnline&&(!r||r.state==="ok"));}
+function aiInject(){
+  if(!dashData||!dashData.license)return false;
+  const S0=dashData.snapshot;
+  if(!aiPortOn()){if(S0&&S0.ai)dashData.snapshot=dashData._eaSnap||null;delete dashData._eaSnap;return false;}
+  if(S0&&!S0.ai)dashData._eaSnap=S0;
+  const d=aiData,r=d.result||{},acc=r.account||{},ch=r.chart,tr=r.trade||{};
+  const pos=(Array.isArray(tr.positions)?tr.positions:[]).filter(q=>q&&typeof q.open==="number"&&q.open>0)
+    .map(q=>({s:q.side==="BUY"?1:-1,k:"m",p:q.open,v:+q.lot||0,pl:+q.pl||0,sl:+q.sl||0,tp:+q.tp||0}));
+  const dg=ch?Math.max(0,Math.min(5,Math.round(+ch.digits)||2)):2,sum=(sd,k)=>pos.filter(o=>o.s===sd).reduce((a,o)=>a+(k?o[k]:1),0);
+  const S={ai:true,online:aiWorking(d),time:r.at||d.updated||Date.now(),account:d.login||"",server:d.server||"",symbol:d.symbol||"XAUUSD",broker:d.server||"",digits:dg,version:"",
+    balance:acc.balance,equity:acc.equity,currency:acc.currency||"",tradeStatus:aiLabelNow,spread:null,dd:0,
+    buyCount:sum(1),sellCount:sum(-1),buyLots:sum(1,"v"),sellLots:sum(-1,"v"),buyPL:sum(1,"pl"),sellPL:sum(-1,"pl")};
+  const bars=ch&&Array.isArray(ch.bars)?ch.bars.filter(b=>Array.isArray(b)&&b.length>=5&&b.every(v=>typeof v==="number")):[];
+  if(bars.length>=20){
+    const off=Math.round(+ch.toff)||0,last=bars[bars.length-1][4],bid=+ch.bid>0?+ch.bid:last,ask=+ch.ask>0?+ch.ask:bid;   // เวลาโบรก → UTC (กราฟแสดงเป็นเวลาไทยเหมือนพอร์ต EA)
+    S.live={ai:true,bid,ask,digits:dg,bars:bars.map(b=>[b[0]-off,b[1],b[2],b[3],b[4]]),pos,pend:[]};
+    if(+ch.bid>0&&+ch.ask>0)S.spread=Math.round((ask-bid)*Math.pow(10,dg));
+  }
+  dashData.snapshot=S;return true;
+}
+function aiDashPaint(S){
+  const d=aiData||{},r=d.result||{},a=r.analysis,has=typeof S.balance==="number"&&typeof S.equity==="number",n=S.buyCount+S.sellCount;
+  $("hedgeBar").hidden=true;
+  $("dToday").textContent="–";$("dToday").className="num";$("dTodayPct").textContent="–";$("dTodayPct").className="";$("tToday").className="tile today";renderDDToday(null);renderTotal(null);
+  $("dBal").textContent=has?fmt(S.balance):"–";$("dEq").textContent=has?fmt(S.equity):"–";
+  $("dBalCur").textContent=has?S.currency:"";$("dEqCur").textContent=has?S.currency:"";$("dBalSub").textContent="\u00a0";
+  $("dEqSub").textContent=has&&S.balance>0?`${(S.equity/S.balance*100).toFixed(2)}% ของ Balance`:"\u00a0";
+  const fl=has?S.equity-S.balance:null;
+  $("dFlt").textContent=fl==null?"–":signed(fl);$("dFlt").className="num"+(fl==null?"":" "+cls(fl));
+  $("dFltSub").textContent=(S.buyCount?`Buy ${signed(S.buyPL)}`:"")+(S.buyCount&&S.sellCount?" · ":"")+(S.sellCount?`Sell ${signed(S.sellPL)}`:"")||"ไม่มี Order ค้าง";
+  const open=d.trade?n:(typeof (r.account||{}).open==="number"?r.account.open:n);
+  $("dOpen").textContent=r.account?ordTxt(open):"–";
+  $("dOpenSub").textContent=n?`Buy ${S.buyCount} · Sell ${S.sellCount} · ${fmt(S.buyLots+S.sellLots)} lot`:(d.trade?"AI ยังไม่มีออเดอร์ค้าง":"โหมดวิเคราะห์อย่างเดียว");
+  $("dFloat").innerHTML=`<span class="ov-status">AI <b>${esc(aiLabelNow||"–")}</b></span>`+(a?` <span class="ov-status">สัญญาณล่าสุด <b>${esc(a.signal)}</b></span>`:"");
+  $("dDot").className="dot "+(S.online?"on":"off");
+  $("dOnline").textContent=!d.auto?"AI หยุดอยู่":S.online?"AI ทำงาน อัปเดต "+ago(S.time):"AI ยังไม่พร้อม";
+  $("dAcct").textContent=[S.server,S.account?"บัญชี "+S.account:""].filter(Boolean).join(" / ");
+  ["bPL","sPL","bCount","sCount","bLots","sLots","lDD","lSpread","lTrade"].forEach(id=>$(id).textContent="–");
+}
 function aiSymSync(){   // ตั้งตัวเลือกให้ตรงกับค่าในช่องสัญลักษณ์ (ค่าที่ไม่อยู่ในรายการ = อื่นๆ)
   const inp=$("aiSymbol"),sel=$("aiSymbolPick"),v=inp.value.trim();
   const known=[...sel.options].some(o=>o.value===v&&v&&v!=="__other");
@@ -5299,7 +5349,7 @@ const aiLabels={blocked:"พอร์ตไม่พร้อมใช้งา�
 function aiPaint(){
   const d=aiData,r=d&&d.result,a=r&&r.analysis,acc=r&&r.account,learn=r&&r.learning;
   const label=!API_URL?"โหมดตัวอย่าง · ไม่ส่งข้อมูล":!d?(aiFlight?"กำลังโหลดสถานะ…":"เลือกพอร์ตแล้วเชื่อมต่อ"):!d.ok?(d.busy?"หลังบ้านไม่ว่าง":"หลังบ้าน AI ยังไม่พร้อม"):!d.configured?"ยังไม่ได้เชื่อมต่อ":d.busy?"Agent กำลังวิเคราะห์":d.queued?"รอ Agent รับงาน":!d.agentOnline?"Agent AI ยังไม่ออนไลน์":(r?aiLabels[r.state]||"รอผลวิเคราะห์":"รอผลจาก Agent");
-  $("aiConnection").textContent=label;$("aiSetupState").textContent=label;
+  $("aiConnection").textContent=label;$("aiSetupState").textContent=label;aiLabelNow=label;
   const metric=(id,value,suffix="")=>{$(id).textContent=typeof value==="number"&&Number.isFinite(value)?fmt(value)+suffix:"—";};
   const cur=acc&&acc.currency?" "+acc.currency:"";
   metric("aiBalance",acc&&acc.balance,cur);metric("aiEquity",acc&&acc.equity,cur);metric("aiOpen",acc&&acc.open);
@@ -5323,12 +5373,18 @@ function aiPaint(){
   if(showPort){
     $("aiPortState").textContent=trOn?"AI เปิดออเดอร์จริง":"วิเคราะห์อย่างเดียว";
     $("aiPortSub").textContent=`บัญชี ${d.login||"–"} · ${d.symbol||"–"} · ${label}`;
-    metric("aiPortBal",acc&&acc.balance,cur);metric("aiPortEq",acc&&acc.equity,cur);
     $("aiPortSig").textContent=a?a.signal:"—";$("aiPortSig").style.color=a&&a.signal==="BUY"?"#49d2aa":a&&a.signal==="SELL"?"#ff8091":"";
-    $("aiPortN").textContent=trOn?String(posList.length):(acc&&typeof acc.open==="number"?String(acc.open):"—");
-    $("aiPortLast").textContent=trOn?aiTradeText(tr):"";$("aiPortPos").innerHTML=trOn?aiPosHtml(posList):"";
+    $("aiPortSum").textContent=a&&a.summary?a.summary:"รอผลวิเคราะห์จาก Agent";
+    $("aiPortLast").textContent=trOn?aiTradeText(tr):"";
     $("aiPortFresh").textContent=r&&r.at?"ผลจาก Agent "+new Date(r.at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"}):"ยังไม่มีข้อมูลจากบัญชี MT5";
   }
+  // หน้า EA Ports ของพอร์ตนี้: สลับเป็นโหมด AI (จุดเขียว · ปุ่ม "AI ทำงาน" · กราฟเดิม) เมื่อสถานะเปลี่ยน
+  if(aiCtx&&d&&d.ok){
+    const mk=d.configured?(aiWorking(d)?2:1):0;
+    if((aiMark[aiCtx.code]||0)!==mk){if(mk)aiMark[aiCtx.code]=mk;else delete aiMark[aiCtx.code];store.set("gs_ai_ports",JSON.stringify(aiMark));try{if(dashData&&dashData.ports)renderPorts();}catch(e){}}
+  }
+  const dsig=aiPortOn()?[d.auto,d.trade,d.agentOnline,d.busy,d.queued,label,r&&r.at,r&&r.state].join("|"):"off";
+  if(dsig!==aiDashSig){aiDashSig=dsig;try{if(dashData&&dashData.license&&document.body.dataset.view==="dashView")renderDash();}catch(e){}}
   const aiOn=!!(d&&d.ok&&d.configured);   // พอร์ตนี้เชื่อม AI Trading อยู่ → ปุ่ม AI Trading ในกล่องเลือก EA มีแสงรอบปุ่ม
   $("aiSetupOpen").classList.toggle("on",aiOn);$("aiSetupOpen").setAttribute("aria-pressed",String(aiOn));
   // ใช้ AI Trading อยู่ → ไม่ไฮไลต์ปุ่ม EA (SG GM / SG KM) ให้เห็นว่าพอร์ตนี้ใช้ AI
@@ -5442,7 +5498,7 @@ let curPage = null;
 function pageTitle() {
   if (!curPage) return;
   $("pgTitle").textContent = PAGES[curPage];
-  $("pgSub").textContent = PAGE_SUB[curPage];
+  $("pgSub").textContent = curPage === "port" && aiPortOn() ? "กราฟ ออเดอร์ที่ AI เปิด และสถานะ AI Trading ของพอร์ตนี้" : PAGE_SUB[curPage];
 }
 function setPage(pg, opts = {}) {
   if (!PAGES[pg]) pg = "port";
@@ -5657,7 +5713,7 @@ function renderDigitNotice() {
   const S = dashData.snapshot, L = dashData.license || {}, el = $("digitNotice"), t = $("digitText");
   const dg = S ? +S.digits : 0;
   const d3 = dg === 3 || dg === 5;
-  if (dg) { el.hidden = true; return; }   // เชื่อม EA แล้ว → EA ปรับหน่วยให้เองทั้งโบรก 2 และ 3 ทศนิยม ยืนยันอัตโนมัติ ไม่ต้องแจ้งแอดมิน
+  if (dg || aiMark[L.code]) { el.hidden = true; return; }   // พอร์ตที่ใช้ AI Trading ไม่ต้องแจ้ง ·  เชื่อม EA แล้ว → EA ปรับหน่วยให้เองทั้งโบรก 2 และ 3 ทศนิยม ยืนยันอัตโนมัติ ไม่ต้องแจ้งแอดมิน
   el.hidden = false;
   el.className = "digit-notice" + (d3 ? " alert" : "");
   t.innerHTML = d3
@@ -5786,7 +5842,7 @@ function renderPorts() {
   const add = ports.length < (dashData.maxPorts || 10) && !portArr ? `<button class="prow add ${ci.paid && !ci.free ? "over" : ""}" id="addPortBtn"><b>+ เปิดพอร์ตใหม่</b><small>${ci.paid ? (ci.free ? `ใช้แพ็กเกจเดิมได้อีก ${ci.free} พอร์ต (สูงสุด ${ci.max})` : `ครบ ${ci.max} พอร์ตแล้ว พอร์ตต่อไปต้องชำระเพิ่ม`) : `1 แพ็กเกจ ใช้ได้ ${ci.max} พอร์ต`}</small></button>` : "";
   paintDisplay($("portList"), head + ports.map(row).join("") + total + add);
   // แถบสลับพอร์ต (หน้าพอร์ต / กำไร / ตั้งค่า / แพ็กเกจ)
-  paintDisplay($("portTabs"), ports.map(p => `<button class="ptab ${p.code === cur ? "on" : ""}" data-pcode="${esc(p.code)}"><span class="dot ${p.online ? "on" : ""}"></span><b>${esc(p.label)}</b><small>${p.account ? esc(p.account) : (p.port === "usd" ? "USD" : p.port === "cent" ? "Cent" : "")}</small>${eaOld(p.version, eaKindOf(p)) ? '<i class="upd-dot" title="ต้องอัปเดต EA"></i>' : ""}${p.eaOff ? '<span class="ea-x">EA ปิด</span>' : ""}</button>`).join("")
+  paintDisplay($("portTabs"), ports.map(p => `<button class="ptab ${p.code === cur ? "on" : ""}" data-pcode="${esc(p.code)}"><span class="dot ${p.online || aiMark[p.code] === 2 ? "on" : ""}"></span><b>${esc(p.label)}</b><small>${p.account ? esc(p.account) : (p.port === "usd" ? "USD" : p.port === "cent" ? "Cent" : "")}</small>${aiMark[p.code] ? '<span class="ai-x">AI</span>' : (eaOld(p.version, eaKindOf(p)) ? '<i class="upd-dot" title="ต้องอัปเดต EA"></i>' : "") + (p.eaOff ? '<span class="ea-x">EA ปิด</span>' : "")}</button>`).join("")
     + (ports.length < (dashData.maxPorts || 10) ? `<button class="ptab add" data-addport="1">+ เพิ่มพอร์ต</button>` : ""));
   initPage(); pageTitle();
 }
@@ -5827,6 +5883,17 @@ $("eaPick").addEventListener("click", async e => {
 });
 function renderEaSwitch() {
   renderEaPick();
+  const sw = $("eaOn").closest("label"), note = $("eaOffNote");
+  if (!renderEaSwitch.t0) renderEaSwitch.t0 = [sw.title, note.textContent];
+  if (aiPortOn()) {
+    const on = !!aiData.auto;
+    $("eaOn").checked = on; $("eaOn").disabled = !!aiMutating;
+    $("eaOnText").textContent = on ? "AI ทำงาน" : "AI หยุดอยู่";
+    sw.title = "ปิด = AI หยุดวิเคราะห์อัตโนมัติและไม่เปิดออเดอร์ใหม่";
+    note.hidden = on; note.textContent = "AI หยุดอยู่: ไม่วิเคราะห์อัตโนมัติและไม่เปิดออเดอร์ใหม่ ออเดอร์ที่เปิดค้างอยู่ไม่ถูกปิด ยังมี SL / TP ตามที่ตั้งไว้ใน MT5";
+    return;
+  }
+  sw.title = renderEaSwitch.t0[0]; note.textContent = renderEaSwitch.t0[1];
   const L = dashData.license, off = !!(L && L.eaOff);
   $("eaOn").checked = !off; $("eaOn").disabled = false;
   $("eaOnText").textContent = off ? "EA ปิดอยู่" : "EA เปิดทำงาน";
@@ -5835,6 +5902,18 @@ function renderEaSwitch() {
 $("eaOn").addEventListener("change", async () => {
   const L = dashData.license; if (!L) return;
   const on = $("eaOn").checked;
+  if (aiPortOn()) {                                            // พอร์ต AI: สวิตช์นี้เปิด/หยุดการทำงานอัตโนมัติของ AI
+    const c = aiContext();
+    if (!c || (!on && !confirm("หยุด AI พอร์ตนี้?\n\n• AI จะหยุดวิเคราะห์อัตโนมัติและไม่เปิดออเดอร์ใหม่\n• ออเดอร์ที่เปิดอยู่ไม่ถูกปิด ยังมี SL / TP ตามที่ตั้งไว้"))) { $("eaOn").checked = !on; return; }
+    $("eaOn").disabled = true; aiMutating = true;
+    const r = await api("ai_config", { token: c.owner.token, code: c.code, setAuto: on });
+    aiMutating = false;
+    if (!aiCurrent(c)) return;
+    if (!r || !r.ok || r.auto !== on) { toast((r && r.error ? r.error + " · " : "") + "เปลี่ยนสถานะ AI ไม่ได้ (ต้องอัปเดตหลังบ้าน AI เป็นเวอร์ชันล่าสุด)"); aiPaint(); renderEaSwitch(); return; }
+    aiData = r; aiAt = Date.now(); aiPaint(); renderEaSwitch();
+    toast(on ? "เปิด AI แล้ว · เริ่มวิเคราะห์รอบถัดไปอัตโนมัติ" : "หยุด AI แล้ว");
+    return;
+  }
   if (!on && !confirm("ปิด EA พอร์ตนี้?\n\n• EA จะไม่เปิดตะกร้าใหม่\n• Order ที่เปิดอยู่ EA ยังดูแล (แก้ไม้/ปิดกำไร) จนปิดหมด\n• มีผลภายใน 1 นาที")) { $("eaOn").checked = true; return; }
   $("eaOn").disabled = true;
   const r = await api("ea_toggle", { token: session.token, code: L.code, on });
@@ -7237,6 +7316,12 @@ async function renderLive() {
   }
   const fresh = S.online && Date.now() - S.time < 90000;
   badge.classList.toggle("off", !fresh); badge.lastElementChild.textContent = fbTickAt && Date.now() - fbTickAt < 10000 ? "Realtime" : fresh ? `สด · ${ago(S.time)}` : "ออฟไลน์";
+  if (S.ai) { badge.classList.toggle("off", !S.online); badge.lastElementChild.textContent = "AI · " + ago(S.time); }   // กราฟของ AI อัปเดตตามรอบวิเคราะห์
+  const note = $("liveNote"); if (!renderLive.note0) renderLive.note0 = note.innerHTML;
+  const noteAi = "กราฟจากบัญชี MT5 ที่ AI เทรด · อัปเดตทุกรอบวิเคราะห์ (ประมาณ 30 นาที) ไม่ใช่เรียลไทม์ · เส้นบนกราฟ = ราคาเปิด / SL / TP ของออเดอร์ที่ AI เปิด";
+  if (S.ai) { if (note.textContent !== noteAi) note.textContent = noteAi; } else if (note.innerHTML !== renderLive.note0) note.innerHTML = renderLive.note0;
+  const tfE = S.ai ? Math.max(15, liveTF) : liveTF;            // AI ส่งแท่ง M15 → ไม่มี M5
+  document.querySelectorAll("#secLive .seg button").forEach(x => { const on = String(+x.dataset.ltf === tfE); if (x.getAttribute("aria-pressed") !== on) x.setAttribute("aria-pressed", on); });
   if (!canPaintLive()) { pauseLivePaint(); return; }
   try { await loadLWC(); } catch (e) { if (owner === session && code === session.port && canPaintLive()) { empty.hidden = false; empty.textContent = "โหลดกราฟไม่ได้ ลองรีเฟรชอีกครั้ง"; } return; }
   if (owner !== session || code !== session.port || !canPaintLive() || dashData.snapshot !== S || S.live !== L) return;
@@ -7254,8 +7339,8 @@ async function renderLive() {
     liveS = liveC.addCandlestickSeries({ upColor: "#2FBF8A", downColor: "#E5283D", borderVisible: false, wickUpColor: "#2FBF8A", wickDownColor: "#E5283D",
       priceFormat: { type: "price", precision: dg, minMove: 1 / Math.pow(10, dg) } });
   }
-  const bars = liveBars(L.bars, liveTF, L.h1), tb = bars[bars.length - 1];
-  const sig = liveTF + "|" + ((dashData.license || {}).code || "");
+  const bars = liveBars(L.bars, tfE, L.h1), tb = bars[bars.length - 1];
+  const sig = tfE + "|" + (S.ai ? "ai|" : "") + ((dashData.license || {}).code || "");
   // เปลี่ยน TF/พอร์ต หรือข้อมูลชุดใหม่ → วาดใหม่ทั้งหมด · tick ปกติ → อัปเดตเฉพาะแท่งล่าสุดแบบไหลลื่น
   const sameBar = (a,b) => !!a && !!b && ["time","open","high","low","close"].every(k => a[k] === b[k]);
   const append = bars.length === liveLen + 1 && liveShown && tb && tb.time > liveShown.time && bars[bars.length-2]?.time === liveShown.time;
@@ -7276,19 +7361,26 @@ async function renderLive() {
     liveC.applyOptions({localization:{locale:"en-GB",priceFormatter:v=>v.toFixed(dg)}});
   }
   try { renderLiveZones(L, box); } catch (e) {}
-  try { renderLiveEma(L, Object.assign({}, CFG_DEF, dashData.settings || {}), bars); } catch (e) {}
+  try { if (S.ai) { liveEmaS.forEach(x => x.setData([])); liveEmaCache = []; const lg = $("liveEma"); if (lg) lg.innerHTML = ""; } else renderLiveEma(L, Object.assign({}, CFG_DEF, dashData.settings || {}), bars); } catch (e) {}
   // เส้นไม้/ออเดอร์: สร้างใหม่เฉพาะตอนชุดเส้นเปลี่ยน · ระหว่างนั้นแก้แค่ป้าย (กำไร/ขาดทุน) → ไม่กระพริบ
   const specs = [];
   const line = (price, color, title, style = 0, width = 1) => specs.push({ price: +price, color, lineWidth: width, lineStyle: style, axisLabelVisible: true, title });
   const pos = L.pos || [], C = Object.assign({}, CFG_DEF, dashData.settings || {});
   const GP = 0.01;                                         // 100 จุด = ราคาทองขยับ 1.00
   pos.forEach(o => line(o.p, LIVE_COL[o.k || "m"][o.s > 0 ? 0 : 1], `${LIVE_NAME[o.k || "m"]}${o.s > 0 ? "B" : "S"} ${o.v.toFixed(2)} · ${o.pl > 0 ? "+" : ""}${o.pl.toFixed(2)}`));
+  if (S.ai) pos.forEach(o => { if (o.sl > 0) line(o.sl, "#E5283D", "SL", 2, 1); if (o.tp > 0) line(o.tp, "#E9C46A", "TP", 2, 1); });   // ออเดอร์ของ AI มี SL / TP ทุกไม้
   // ออเดอร์รอเข้า (EA 2.32+): เส้นประ "รอ Buy Stop 0.01"
   (L.pend || []).forEach(o => line(+o.p, o.s > 0 ? "#7FE8B8" : "#FF9AA6", `รอ ${o.s > 0 ? "Buy" : "Sell"} ${o.t === "limit" ? "Limit" : "Stop"} ${(+o.v).toFixed(2)}`, 2, 1));
   const sums = [];
   [[1, "Buy", "b"], [-1, "Sell", "s"]].forEach(([sd, nm, c]) => {
     const ps = pos.filter(o => o.s === sd && (o.k || "m") === "m");
     if (!ps.length) return;
+    if (S.ai) {                                               // AI: สรุปต่อฝั่ง ไม่มีแก้ไม้/ทุนเฉลี่ยแบบ EA
+      const lt = ps.reduce((a, o) => a + o.v, 0), p2 = ps.reduce((a, o) => a + o.pl, 0);
+      sums.push(`<div class="ls ${c}"><div class="h"><span><i class="side-tag ${c}">${nm}</i> ${ps.length} ออเดอร์ · ${fmt(lt)} lot</span><span class="${cls(p2)}">${signed(p2)}</span></div>
+        ${ps.map(o => `<div><span>เปิด ${o.p.toFixed(dg)}</span><b>SL ${o.sl > 0 ? o.sl.toFixed(dg) : "–"} · TP ${o.tp > 0 ? o.tp.toFixed(dg) : "–"}</b></div>`).join("")}</div>`);
+      return;
+    }
     const lots = ps.reduce((a, o) => a + o.v, 0), avg = ps.reduce((a, o) => a + o.p * o.v, 0) / lots, pl = ps.reduce((a, o) => a + o.pl, 0);
     const be = ps.length >= 2 ? Number(C.beOffset) || 0 : Number(C.firstTP) || 0;
     const tpEA = L.tp && L.tp[sd > 0 ? "buy" : "sell"];          // EA 2.30 ส่งราคาปิดกำไรจริงมา
@@ -7308,7 +7400,7 @@ async function renderLive() {
   liveLineTitles = specs.map(o => o.title);
   const oth = pos.filter(o => (o.k || "m") !== "m");
   if (oth.length) { const pl = oth.reduce((a, o) => a + o.pl, 0); sums.push(`<div class="ls"><div class="h"><span>Hedge / ตะกร้ากู้ · ${oth.length} ไม้</span><span class="${cls(pl)}">${signed(pl)}</span></div><div><span>ล็อตรวม</span><b>${fmt(oth.reduce((a, o) => a + o.v, 0))}</b></div></div>`); }
-  $("liveSum").innerHTML = sums.join("") || `<div class="ls">ไม่มี Order ที่เปิดอยู่ · ราคาปัจจุบัน <b>${(+L.bid).toFixed(dg)}</b></div>`;
+  $("liveSum").innerHTML = sums.join("") || `<div class="ls">${S.ai ? "AI ยังไม่มีออเดอร์ที่เปิดอยู่ · ราคาล่าสุด" : "ไม่มี Order ที่เปิดอยู่ · ราคาปัจจุบัน"} <b>${(+L.bid).toFixed(dg)}</b></div>`;
 }
 
 // โหมดดูสด: อยู่หน้าพอร์ตและพอร์ตนี้มีกราฟ (EA 2.30+) → ขอข้อมูลใหม่ทุก 10 วิ (EA จะส่งถี่ขึ้นเองตอนมีคนดู)
@@ -7316,7 +7408,7 @@ let livePollBusy = false;
 setInterval(async () => {
   if (document.hidden || curPage !== "port" || livePollBusy || !session || !session.token) return;
   const S = dashData && dashData.snapshot, L = dashData && dashData.license;
-  if (!S || !S.live || !L || L.code !== session.port || meBusy) return;
+  if (!S || S.ai || !S.live || !L || L.code !== session.port || meBusy) return;
   const owner = session;
   if (!API_URL) { return; }                                    // โหมดตัวอย่าง: ใช้ตัวจำลองราคาสดด้านล่าง
   // มีราคาสดจาก Firebase แล้ว → ping แค่นาทีละครั้ง (ให้ EA รู้ว่ายังมีคนดู) ประหยัดโควต้า Vercel
@@ -7377,6 +7469,7 @@ const eaBack = (v, k) => !!v && verLt(eaLatest(k), v);
 const eaOld = (v, k) => !!v && (verLt(v, eaLatest(k)) || eaBack(v, k));
 function renderEaUpd() {
   const el = $("eaUpd"); if (!el || !dashData) return;
+  if (curPage !== "all" && aiPortOn()) { el.hidden = true; return; }   // พอร์ต AI ไม่มี EA ให้อัปเดต
   const ports = dashData.ports || [], L = dashData.license, S = dashData.snapshot;
   const olds = ports.filter(p => p.equity != null && eaOld(p.version, eaKindOf(p)));
   if (curPage === "all") {
@@ -7494,7 +7587,7 @@ function renderHdrPx() {
 // EA ส่ง {t,bid,ask,sp,bal,eq,pos} ทุก 2 วิ เข้า /live/<กุญแจของพอร์ต> · หน้าเว็บฟังผ่าน EventSource (ไม่ต้องโหลดไลบรารี)
 let fbES = null, fbESKey = "", fbTickAt = 0, fbLastTick = null, livePingAt = 0, fbRaf = 0;
 function applyTick(d, quiet) {
-  const S = dashData && dashData.snapshot; if (!S || !d || !d.bid) return;
+  const S = dashData && dashData.snapshot; if (!S || S.ai || !d || !d.bid) return;
   const L = S.live = S.live || { bars: [], pos: [] };
   L.bid = +d.bid; L.ask = +d.ask; if (Array.isArray(d.pend)) L.pend = d.pend; else if (!quiet && d.pos !== undefined) L.pend = [];
   if (Array.isArray(d.pos)) L.pos = d.pos; else if (d.pos === undefined && !quiet) L.pos = L.pos || [];
@@ -7549,7 +7642,7 @@ document.addEventListener("visibilitychange", () => {
 
 // โหมดตัวอย่าง: จำลองราคาสดทุกวินาที ให้เห็นการเคลื่อนไหวแบบเรียลไทม์
 setInterval(() => {
-  if (API_URL || !currentLivePage()) return;
+  if (API_URL || !currentLivePage() || (dashData && dashData.snapshot && dashData.snapshot.ai)) return;
   const S = dashData && dashData.snapshot, L = S && S.live; if (!L || !L.bid) return;
   const px = +(L.bid + (Math.random() - .5) * 0.6).toFixed(2), ask = +(px + 0.16).toFixed(2);
   const pos = (L.pos || []).map(o => Object.assign({}, o, { pl: +((o.s > 0 ? px - o.p : o.p - ask) * o.v * 100).toFixed(2) }));
@@ -7563,6 +7656,15 @@ function renderEaBadge() {
   const S = dashData && dashData.snapshot, L = dashData && dashData.license;
   if (!S) { el.hidden = true; return; }
   el.hidden = false;
+  if (S.ai) {
+    const d = aiData || {}, a = d.result && d.result.analysis, vb = el.querySelector("b");
+    const txt = !d.auto ? "หยุดอยู่" : S.online ? (a ? "สัญญาณ " + a.signal : "รอผลวิเคราะห์") : (aiLabelNow || "ยังไม่พร้อม");
+    el.className = "ea-badge " + (!d.auto ? "warn" : S.online ? "ok" : "bad");
+    $("eaBadgeT").textContent = txt;
+    if (vb) { vb.textContent = "AI Trading"; vb.classList.remove("old"); }
+    el.title = "สถานะ AI Trading: " + txt;
+    return;
+  }
   const off = L && L.eaOff, online = S.online && Date.now() - (S.time || 0) < 300000;   // 5 นาที (ตรงกับหลังบ้าน)
   const st = String(S.tradeStatus || "").trim();
   let txt = st || "–", c = "ok";
@@ -7616,11 +7718,11 @@ function renderPerp() {
   $("ppTot").innerHTML = pos.length ? `uPnL <b class="${cls(tot)}">${signed(tot)}</b> · ${fmt(lots)} lot` : "";
   const KN = { m: "", b: "Balloon", h: "Hedge", r: "Recovery", x: "X", u: "กดมือ" };
   if (ppTab === "pos") {
-    paintDisplay($("ppTable"), !pos.length ? `<div class="pp-empty">ไม่มีตำแหน่งที่เปิดอยู่</div>` : `<table><thead><tr><th>Symbol</th><th>Size</th><th>Entry</th><th class="hide-m">Mark</th><th>PnL</th><th class="hide-m">Move</th></tr></thead><tbody>${pos.map(o => {
+    paintDisplay($("ppTable"), !pos.length ? `<div class="pp-empty">ไม่มีตำแหน่งที่เปิดอยู่</div>` : `<table><thead><tr><th>Symbol</th><th>Size</th><th>Entry</th><th class="hide-m">${S.ai ? "SL" : "Mark"}</th><th>PnL</th><th class="hide-m">${S.ai ? "TP" : "Move"}</th></tr></thead><tbody>${pos.map(o => {
       const mark = o.s > 0 ? bid : +L.ask, mv = (mark - o.p) * o.s, k = o.k || "m";
       return `<tr><td><span class="sym ${o.s > 0 ? "" : "s"}"><i></i><span><b>${esc(sym)}</b><small class="${o.s > 0 ? "lg" : "sh"}">${o.s > 0 ? "Buy" : "Sell"}${KN[k] ? " · " + KN[k] : ""}</small></span></span></td>
-        <td class="${o.s > 0 ? "lg" : "sh"}">${(+o.v).toFixed(2)}</td><td>${f(o.p)}</td><td class="hide-m">${f(mark)}</td>
-        <td class="${cls(o.pl)}">${signed(+o.pl)}</td><td class="hide-m ${cls(mv)}">${mv >= 0 ? "+" : ""}${mv.toFixed(2)}</td></tr>`;
+        <td class="${o.s > 0 ? "lg" : "sh"}">${(+o.v).toFixed(2)}</td><td>${f(o.p)}</td><td class="hide-m">${S.ai ? (o.sl > 0 ? f(o.sl) : "–") : f(mark)}</td>
+        <td class="${cls(o.pl)}">${signed(+o.pl)}</td>${S.ai ? `<td class="hide-m">${o.tp > 0 ? f(o.tp) : "–"}</td>` : `<td class="hide-m ${cls(mv)}">${mv >= 0 ? "+" : ""}${mv.toFixed(2)}</td>`}</tr>`;
     }).join("")}</tbody></table>`);
   } else {
     paintDisplay($("ppTable"), !pend.length ? `<div class="pp-empty">ไม่มีออเดอร์รอเข้า</div>` : `<table><thead><tr><th>Symbol</th><th>Type</th><th>Size</th><th>Price</th><th>Distance</th></tr></thead><tbody>${pend.map(o =>
