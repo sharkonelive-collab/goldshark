@@ -690,6 +690,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;op
 .ea-pick button small{color:var(--muted);font-size:12.5px;line-height:1.4}
 .ea-pick button.on{background:rgba(233,196,106,.12);box-shadow:inset 0 0 0 2px #E9C46A}
 .ea-pick button.on b{color:#E9C46A}
+.ea-pick #aiSetupOpen.on{box-shadow:inset 0 0 0 2px #E9C46A,0 0 18px rgba(233,196,106,.45),0 0 42px rgba(233,196,106,.18)}
 .ea-pick button:disabled{opacity:.6;cursor:wait}
 @media (max-width:720px){.ea-pick{grid-template-columns:1fr}}
 .mpill.ea-kind{color:#E9C46A;box-shadow:inset 0 0 0 1px rgba(233,196,106,.45)}
@@ -5246,6 +5247,11 @@ function aiPaint(){
   metric("aiRisk",d&&d.configured?d.risk:null,"%");metric("aiDaily",d&&d.configured?d.daily:null,"%");
   metric("aiLearnN",learn&&learn.signals);metric("aiLearnE",learn&&learn.evaluated);metric("aiLearnC",learn&&learn.correct);
   $("aiFresh").textContent=r&&r.at?"ผลจาก Agent "+new Date(r.at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"}):"ยังไม่มีข้อมูลจากบัญชี MT5";
+  const aiOn=!!(d&&d.ok&&d.configured);   // พอร์ตนี้เชื่อม AI Trading อยู่ → ปุ่ม AI Trading ในกล่องเลือก EA มีแสงรอบปุ่ม
+  $("aiSetupOpen").classList.toggle("on",aiOn);$("aiSetupOpen").setAttribute("aria-pressed",String(aiOn));
+  // ใช้ AI Trading อยู่ → ไม่ไฮไลต์ปุ่ม EA (SG GM / SG KM) ให้เห็นว่าพอร์ตนี้ใช้ AI
+  const eaK=eaKindOf(dashData&&dashData.license);
+  document.querySelectorAll("#eaPick button[data-ea]").forEach(b=>{const on=!aiOn&&!!(dashData&&dashData.license)&&b.dataset.ea===eaK;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
   $("aiConnect").disabled=!(API_URL&&d&&d.ok&&d.pubKey&&!aiMutating&&aiContext());
   $("aiDisconnect").hidden=!(d&&d.configured);$("aiDisconnect").disabled=aiMutating;
   $("aiAnalyze").disabled=!(d&&d.configured&&d.agentOnline&&!d.busy&&!d.queued&&!aiMutating&&Date.now()>=(d.next||0));
@@ -5708,7 +5714,8 @@ $("portTabs").addEventListener("pointerenter", e => {
 function renderEaPick() {
   const L = dashData && dashData.license, k = eaKindOf(L);
   if (L) $("secEa").setAttribute("data-on", ""); else $("secEa").removeAttribute("data-on");
-  document.querySelectorAll("#eaPick button[data-ea]").forEach(b => { b.classList.toggle("on", b.dataset.ea === k); b.setAttribute("aria-pressed", b.dataset.ea === k); });
+  const aiOn = !!(aiData && aiData.ok && aiData.configured);   // ใช้ AI Trading อยู่ → ไม่ไฮไลต์ปุ่ม EA
+  document.querySelectorAll("#eaPick button[data-ea]").forEach(b => { const on = !aiOn && b.dataset.ea === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
   $("cfgCard").classList.toggle("km", k === "km");
   $("kmCfgNote").hidden = k !== "km";
 }
