@@ -711,6 +711,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;op
 #liveZones .lz span{position:absolute;left:46px;top:50%;transform:translateY(-50%);font-size:10.5px;line-height:1;font-weight:500;white-space:nowrap;padding:2px 6px;border-radius:6px;background:rgba(5,9,18,.72)}
 #liveZones .lz.b span{color:#7FE8B8}
 #liveZones .lz.s span{color:#FF9AA6}
+#liveZones .lz.ob{border-style:solid;border-width:1px 0 1px 1px}#liveZones .lz.ob span{left:auto;right:10px;font-size:11.5px;font-weight:600}
 /* หน้าต่างแอดมิน: โชว์เฉพาะค่าของ EA ที่เลือกในช่อง "EA ที่ใช้" */
 #admCfg.km .cfg-group:not([data-g^="km"]):not([data-g="lot"]):not([data-g="guard"]):not([data-g="news"]):not([data-g="time"]):not([data-g="brk"]){display:none}
 #admCfg:not(.km) .cfg-group[data-g^="km"]{display:none}
@@ -5307,6 +5308,7 @@ function aiInject(){
     const off=Math.round(+ch.toff)||0,last=bars[bars.length-1][4],bid=+ch.bid>0?+ch.bid:last,ask=+ch.ask>0?+ch.ask:bid;   // เวลาโบรก → UTC (กราฟแสดงเป็นเวลาไทยเหมือนพอร์ต EA)
     const sh=a=>a.map(b=>[b[0]-off,b[1],b[2],b[3],b[4]]),m5=Array.isArray(ch.m5)?ch.m5.filter(b=>Array.isArray(b)&&b.length>=5&&b.every(v=>typeof v==="number")):[];
     S.live=m5.length>=50?{ai:true,bid,ask,digits:dg,bars:sh(m5),h1:sh(bars),pos,pend:[]}:{ai:true,m15:true,bid,ask,digits:dg,bars:sh(bars),pos,pend:[]};
+    S.live.ob=(Array.isArray(ch.ob)?ch.ob:[]).filter(z=>Array.isArray(z)&&z.length>=4&&z[1]>z[0]&&(z[2]===1||z[2]===-1)).slice(0,8).map(z=>[z[0],z[1],z[2],z[3]-off]);
     if(+ch.bid>0&&+ch.ask>0)S.spread=Math.round((ask-bid)*Math.pow(10,dg));
   }
   dashData.snapshot=S;return true;
@@ -7138,6 +7140,7 @@ if (window.IntersectionObserver) {
 }
 
 /* โซน Key Level ของ SG KM: แถบสีบนกราฟ (เขียว = โซนรอ Buy ใต้ราคา · แดง = โซนรอ Sell เหนือราคา) */
+let liveTFNow = 5;
 let liveZ = [], liveZBid = 0, liveZRaf = 0, liveZKey = "", liveZDg = 2, liveZHooked = false, liveZT = 0;
 // วางแถบโซนใหม่เฉพาะตอนที่ต้องเปลี่ยน (ราคาใหม่ · เลื่อน/ซูมกราฟ · เปลี่ยนขนาด) ไม่วนทุกเฟรม กราฟจะได้ลื่นเหมือนเดิม
 function schedZones() { if (canPaintLive() && !liveZRaf && liveZ.length) liveZRaf = requestAnimationFrame(placeLiveZones); }
@@ -7146,6 +7149,7 @@ function renderLiveZones(L, box) {
   if (!el) { el = document.createElement("div"); el.id = "liveZones"; box.appendChild(el); }
   liveZ = eaKindOf(dashData && dashData.license) === "km" && Array.isArray(L.zones) ? L.zones.filter(z => Array.isArray(z) && z[1] > z[0]) : [];
   liveZBid = +L.bid || 0; liveZDg = L.digits || 2;
+  const obZ = L.ai && Array.isArray(L.ob) ? L.ob.map(z => Object.assign([z[0], z[1], 0], { ob: z[2], t: z[3] })) : null;
   if (!liveZHooked && liveC) {
     liveZHooked = true;
     liveC.timeScale().subscribeVisibleLogicalRangeChange(schedZones);
@@ -7159,7 +7163,7 @@ function renderLiveZones(L, box) {
     return (k.length ? k.slice(0, 2) : s.slice(0, 1));
   };
   const dist = z => Object.assign(z.slice(), { d: Math.abs((z[0] + z[1]) / 2 - liveZBid) });
-  liveZ = strong(liveZ.filter(z => (z[0] + z[1]) / 2 < liveZBid).map(dist)).concat(strong(liveZ.filter(z => (z[0] + z[1]) / 2 >= liveZBid).map(dist)));
+  liveZ = obZ || strong(liveZ.filter(z => (z[0] + z[1]) / 2 < liveZBid).map(dist)).concat(strong(liveZ.filter(z => (z[0] + z[1]) / 2 >= liveZBid).map(dist)));
   if (!liveZ.length) { el.innerHTML = ""; liveZKey = ""; cancelAnimationFrame(liveZRaf); liveZRaf = 0; return; }
   schedZones();
   clearTimeout(liveZT); liveZT = setTimeout(schedZones, 450);   // หลังแท่งเทียนขยับเสร็จ วางซ้ำอีกครั้งให้ตรงสเกลใหม่
@@ -7174,14 +7178,18 @@ function placeLiveZones() {
     if (a == null || b == null) return null;
     const top = Math.max(0, Math.min(a, b)), bot = Math.min(H, Math.max(a, b));
     if (bot <= 0 || top >= H || bot - top < 1) return null;
-    const buy = (z[0] + z[1]) / 2 < liveZBid;
-    return [Math.round(top), Math.max(2, Math.round(bot - top)), buy, z];
+    const buy = z.ob ? z.ob > 0 : (z[0] + z[1]) / 2 < liveZBid;
+    let left = 0;                                              // โซน OB เริ่มวาดจากแท่งที่เกิดโซน (ถ้าแท่งนั้นอยู่ในจอ)
+    if (z.ob) { const x = liveC.timeScale().timeToCoordinate(Math.floor(z.t / (liveTFNow * 60)) * liveTFNow * 60 + TH_OFF / 1000); if (x != null && x > 0) left = Math.min(Math.round(x), Math.max(0, w - 90)); }
+    return [Math.round(top), Math.max(2, Math.round(bot - top)), buy, z, left];
   }).filter(Boolean);
-  const key = w + "|" + items.map(i => i.slice(0, 3).join(",")).join(";");
+  const key = w + "|" + items.map(i => i.slice(0, 3).join(",") + "," + i[4]).join(";");
   if (key !== liveZKey) {
     liveZKey = key;
     el.style.width = Math.max(0, w) + "px";
-    el.innerHTML = items.map(([t, h, buy, z]) => `<div class="lz ${buy ? "b" : "s"}" style="top:${t}px;height:${h}px" title="โซน ${buy ? "Buy" : "Sell"} ${(+z[0]).toFixed(dg)} – ${(+z[1]).toFixed(dg)}"><span>${buy ? "โซน Buy" : "โซน Sell"}${z[2] ? " · เด้ง " + z[2] + " ครั้ง" : ""}</span></div>`).join("");
+    el.innerHTML = items.map(([t, h, buy, z, left]) => z.ob
+      ? `<div class="lz ob ${buy ? "b" : "s"}" style="top:${t}px;height:${h}px;left:${left}px" title="OB M15 ฝั่ง${buy ? "ซื้อ" : "ขาย"} ${(+z[0]).toFixed(dg)} – ${(+z[1]).toFixed(dg)}"><span>OB M15 · ${buy ? "Buy" : "Sell"}</span></div>`
+      : `<div class="lz ${buy ? "b" : "s"}" style="top:${t}px;height:${h}px" title="โซน ${buy ? "Buy" : "Sell"} ${(+z[0]).toFixed(dg)} – ${(+z[1]).toFixed(dg)}"><span>${buy ? "โซน Buy" : "โซน Sell"}${z[2] ? " · เด้ง " + z[2] + " ครั้ง" : ""}</span></div>`).join("");
   }
 }
 // เรียลไทม์แบบ TradingView: แท่งล่าสุดค่อยๆ ไหลไปหาราคาใหม่ (ไม่กระโดด) + เส้นราคาไม่กระพริบ
@@ -7321,7 +7329,7 @@ async function renderLive() {
   badge.classList.toggle("off", !fresh); badge.lastElementChild.textContent = fbTickAt && Date.now() - fbTickAt < 10000 ? "Realtime" : fresh ? `สด · ${ago(S.time)}` : "ออฟไลน์";
   if (S.ai) { badge.classList.toggle("off", !S.online); badge.lastElementChild.textContent = "AI · " + ago(S.time); }   // กราฟของ AI อัปเดตตามรอบวิเคราะห์
   const note = $("liveNote"); if (!renderLive.note0) renderLive.note0 = note.innerHTML;
-  const noteAi = "กราฟจากบัญชี MT5 ที่ AI เทรด · อัปเดตทุกรอบวิเคราะห์ (ประมาณ 30 นาที) ไม่ใช่เรียลไทม์ · เส้นบนกราฟ = ราคาเปิด / SL / TP ของออเดอร์ที่ AI เปิด";
+  const noteAi = "กราฟจากบัญชี MT5 ที่ AI เทรด · อัปเดตทุกรอบวิเคราะห์ (ประมาณ 30 นาที) ไม่ใช่เรียลไทม์ · แถบสี = โซน Order Block M15 ที่ AI ใช้หาจังหวะเข้า (เขียว = ฝั่งซื้อ · แดง = ฝั่งขาย) · เส้น = ราคาเปิด / SL / TP ของออเดอร์ที่ AI เปิด";
   if (S.ai) { if (note.textContent !== noteAi) note.textContent = noteAi; } else if (note.innerHTML !== renderLive.note0) note.innerHTML = renderLive.note0;
   const tfE = L.m15 ? Math.max(15, liveTF) : liveTF;           // Agent รุ่นเก่าส่งแค่แท่ง M15 → ไม่มี M5
   document.querySelectorAll("#secLive .seg button").forEach(x => { const on = String(+x.dataset.ltf === tfE); if (x.getAttribute("aria-pressed") !== on) x.setAttribute("aria-pressed", on); });
@@ -7342,6 +7350,7 @@ async function renderLive() {
     liveS = liveC.addCandlestickSeries({ upColor: "#2FBF8A", downColor: "#E5283D", borderVisible: false, wickUpColor: "#2FBF8A", wickDownColor: "#E5283D",
       priceFormat: { type: "price", precision: dg, minMove: 1 / Math.pow(10, dg) } });
   }
+  liveTFNow = tfE;
   const bars = liveBars(L.bars, tfE, L.h1), tb = bars[bars.length - 1];
   const sig = tfE + "|" + (S.ai ? "ai|" : "") + ((dashData.license || {}).code || "");
   // เปลี่ยน TF/พอร์ต หรือข้อมูลชุดใหม่ → วาดใหม่ทั้งหมด · tick ปกติ → อัปเดตเฉพาะแท่งล่าสุดแบบไหลลื่น
@@ -7530,6 +7539,8 @@ function renderBaskets() {
       h.push(`<div class="bk ${c}"><div class="bkh"><i class="side-tag ${c}">${o.s > 0 ? "Buy" : "Sell"}</i><span class="meta">${(+o.v).toFixed(2)} lot · เปิด ${f(o.p)}</span><span class="pl ${cls(o.pl)}">${signed(o.pl)}</span></div>${mid}</div>`);
     });
     if (!h.length) h.push(`<div class="bk-empty">${d.trade ? "AI ยังไม่มีออเดอร์ที่เปิดอยู่" : "โหมดวิเคราะห์อย่างเดียว · AI ไม่เปิดออเดอร์"}${L ? ` · ราคาล่าสุด <b>${f(L.bid)}</b>` : ""}</div>`);
+    const obs = (L && L.ob) || [];
+    if (obs.length) h.push(`<div class="bk-ai"><div class="sg"><span>โซน OB M15 ที่ AI เฝ้าอยู่</span></div>${obs.slice().sort((x, y) => y[1] - x[1]).map(z => `<p><i class="side-tag ${z[2] > 0 ? "b" : "s"}">${z[2] > 0 ? "Buy" : "Sell"}</i> ${f(z[0])} – ${f(z[1])}</p>`).join("")}</div>`);
     const sg = a ? String(a.signal) : "";
     h.push(`<div class="bk-ai"><div class="sg"><span>สัญญาณ AI ล่าสุด</span><b class="${sg === "BUY" ? "buy" : sg === "SELL" ? "sell" : ""}">${esc(sg || "–")}</b></div>
       <p>${esc(a && a.summary ? a.summary : "รอผลวิเคราะห์จาก Agent")}</p>
