@@ -2289,6 +2289,11 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
 .ov-conn .system-kind{display:inline-flex;align-items:center;flex:none;white-space:nowrap;padding:3px 8px;border-radius:999px;font-size:11px;line-height:1.4;font-weight:600;color:#89B6ED;border:1px solid rgba(89,182,237,.45);background:rgba(59,148,255,.08)}
 .ov-conn .system-kind.ai{color:#E9C46A;border-color:rgba(233,196,106,.45);background:rgba(233,196,106,.08)}
 .ov-conn .system-kind[hidden]{display:none}
+.ov-conn .news-mode{display:inline-flex;align-items:center;gap:5px;flex:none;max-width:100%;padding:3px 8px;border-radius:999px;border:1px solid var(--line);font-size:11px;font-weight:600;color:var(--muted);line-height:1.4}
+.ov-conn .news-mode.enabled{color:#89B6ED;border-color:rgba(89,182,237,.45);background:rgba(59,148,255,.08)}
+.ov-conn .news-mode.active-window{color:#FFD083;border-color:rgba(233,196,106,.6);background:rgba(233,196,106,.12)}
+.ov-conn .news-mode.unknown{color:#FFD083;border-color:rgba(233,196,106,.35)}
+.ov-conn .news-mode[hidden]{display:none}
 .ai-pos{display:grid;gap:6px}.ai-pos:empty{display:none}
 .ai-pos-row{display:grid;grid-template-columns:64px 70px 1fr 1fr 1fr 90px;gap:8px;align-items:center;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px;font-variant-numeric:tabular-nums}
 .ai-pos-row.h{background:none;color:var(--muted);font-size:12px;padding-bottom:0}
@@ -2707,7 +2712,7 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
   </section>
   <section class="card" id="secOverview" data-pages="port">
     <div class="card-label">สถานะ MT5</div>
-    <div class="conn ov-conn"><span class="dot" id="dDot"></span><span class="system-kind" id="dSystemKind" hidden></span><b id="dOnline">–</b><span class="muted" id="dAcct"></span>
+    <div class="conn ov-conn"><span class="dot" id="dDot"></span><span class="system-kind" id="dSystemKind" hidden></span><b id="dOnline">–</b><span id="dNewsMode" class="news-mode" hidden></span><span class="muted" id="dAcct"></span>
       <span class="ea-right"><span class="pill ptype" id="portBadge" hidden></span>
       <label class="sw ea-sw" title="ปิด = EA ไม่เปิดตะกร้าใหม่ Order ที่เปิดอยู่ยังดูแลจนปิด"><input type="checkbox" id="eaOn"><span class="track"></span><span id="eaOnText">EA เปิดทำงาน</span></label></span></div>
     <div class="port-warn bad" id="portWarn" hidden></div>
@@ -3832,6 +3837,7 @@ async function prefetchPort(code) {
 function switchPort(code) {
   if (!code || code === session.port) return;
   aiReset();
+  $("dNewsMode").hidden=true;
   hostEditing = false; delete $("hostForm").dataset.filled;
   session.port = code; store.set("gs_port", code);
   pauseLivePaint(); fbSync();
@@ -4081,7 +4087,7 @@ function renderDash() {
   renderDigitNotice();
   renderHost();
   if (dashData.pay && dashData.pay.qrMode === "image") preloadStaticQr();
-  if (!dashData.license) { $("dSystemKind").hidden=true; renderNoLicense(); return; }
+  if (!dashData.license) { $("dSystemKind").hidden=true; $("dNewsMode").hidden=true; renderNoLicense(); return; }
   const { license: L, snapshot: S, settings: C } = dashData;
   renderPortSystemKind(L,!!(S&&S.ai)||aiPortOn());
   renderPlan(); renderPort(); renderEaSwitch(); pageTitle(); renderEaUpd();
@@ -5042,30 +5048,56 @@ $("cfgSave").addEventListener("click", async () => {
 });
 
 /* ============ ข่าว ============ */
+// Display only: interpret saved settings against the existing USD calendar.
+function portNewsView(data,isAI,options,now=Date.now()){
+  const source=isAI?options:(data&&data.settings);
+  const truth=v=>v===true||v===1||v==="1"||v==="true"||v==="yes";
+  const known=!!(source&&source.newsOn!==undefined);
+  const on=known&&truth(source.newsOn),before=Math.max(0,+(source&&source.newsBefore)||0),after=Math.max(0,+(source&&source.newsAfter)||0);
+  const matches=n=>on&&(isAI?(n.impact==="High"||(truth(source.newsMed)&&n.impact==="Medium")):(+source.newsLevel===1||n.impact==="High"));
+  const news=Array.isArray(data&&data.news)?data.news.filter(n=>n&&Number.isFinite(+n.t)):[];
+  const feedOK=!!(data&&data.newsStatus&&data.newsStatus.ok===true&&Array.isArray(data.news));
+  const active=feedOK&&on?news.filter(n=>matches(n)&&now>=+n.t-before*60000&&now<=+n.t+after*60000):[];
+  return {known,on,before,after,matches,news,feedOK,active,
+    end:active.length?Math.max(...active.map(n=>+n.t+after*60000)):0};
+}
+function renderPortNewsMode(state){
+  const el=$("dNewsMode");
+  if(!el)return;
+  el.hidden=!(dashData&&dashData.license&&dashData.license.code===session.port);
+  if(el.hidden)return;
+  const active=state.active.length>0;
+  const time=state.end?new Date(state.end).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",timeZone:"Asia/Bangkok"}):"";
+  const label=!state.known?"หลบข่าว: รอสถานะ":!state.on?"หลบข่าว: ปิด":!state.feedOK?"หลบข่าว: เปิด · รอปฏิทิน":active?"อยู่ในช่วงหลบข่าว · ถึง "+time+" น.":"หลบข่าว: เปิด";
+  const variant=!state.known||state.on&&!state.feedOK?"unknown":active?"active-window":state.on?"enabled":"";
+  const c="news-mode"+(variant?" "+variant:"");
+  if(el.className!==c)el.className=c;
+  putText(el,label);
+  el.title=active?state.active.map(n=>n.title).join(" · ")+" — ตามค่าตั้งและปฏิทินข่าว (ไม่ใช่การยืนยันการหยุดจากเครื่องรัน)":
+    !state.known?"รอค่าตั้งระบบที่เลือก":!state.feedOK&&state.on?"ปฏิทินข่าวยังไม่ยืนยันความสด": "สถานะตามค่าตั้งที่บันทึกไว้";
+}
 function renderNews() {
-  const aiO = aiPortOn() && aiData.opts ? aiData.opts : null;      // พอร์ต AI: ใช้ค่าหลบข่าวจากหน้าตั้งค่า AI
-  const s = aiO ? { newsOn: !!aiO.newsOn, newsBefore: +aiO.newsBefore || 0, newsAfter: +aiO.newsAfter || 0, newsLevel: aiO.newsMed ? 1 : 0 } : cfgSaved(), now = Date.now();
-  const nl = document.querySelector("#secNews .card-label"), nlT = aiO ? "ข่าว USD ที่ AI จะหลบ" : "ข่าว USD ที่ EA จะหลบ";
-  if (nl && nl.textContent !== nlT) nl.textContent = nlT;
-  const on = !!s.newsOn;
-  $("newsState").textContent = on ? "หลบข่าว: เปิด" : "หลบข่าว: ปิด";
-  $("newsState").className = "pill " + (on ? "active" : "expired");
-  const hm = t => new Date(t).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
-  const day = t => new Date(t).toLocaleDateString("th-TH", { weekday: "short", day: "numeric" });
-  const list = (dashData.news || []).filter(n => n.t + (+s.newsAfter || 0) * 60000 >= now).slice(0, 12);
-  const cal = list.map(n => {
-    const hit = on && (+s.newsLevel === 1 || n.impact === "High");
-    const a = n.t - s.newsBefore * 60000, b = n.t + s.newsAfter * 60000;
-    const now_ = hit && now >= a && now <= b;
-    return `<div class="nrow ${now_ ? "blocking" : ""}">
-      <span class="nt">${day(n.t)} ${hm(n.t)}</span><span class="imp ${esc(n.impact)}" title="${esc(n.impact)}"></span>
-      <span>${esc(n.title)}</span>
-      <span class="nb">${now_ ? "กำลังหลบข่าว" : hit ? `หยุด ${hm(a)}–${hm(b)}` : "ไม่หลบ"}</span></div>`;
+  const isAI=aiPortOn();
+  const now=Date.now(),state=portNewsView(dashData,isAI,isAI?aiData.opts:null,now);
+  renderPortNewsMode(state);
+  const nl=document.querySelector("#secNews .card-label"),nlT=isAI?"ข่าว USD ที่ AI จะหลบ":"ข่าว USD ที่ EA จะหลบ";
+  if(nl&&nl.textContent!==nlT)nl.textContent=nlT;
+  const mode=$("newsState");
+  putText(mode,!state.known?"หลบข่าว: รอสถานะ":!state.on?"หลบข่าว: ปิด":!state.feedOK?"หลบข่าว: เปิด · รอปฏิทิน":state.active.length?"อยู่ในช่วงหลบข่าว":"หลบข่าว: เปิด");
+  mode.className="pill "+(state.on?"active":"expired");
+  const hm=t=>new Date(t).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"});
+  const day=t=>new Date(t).toLocaleDateString("th-TH",{weekday:"short",day:"numeric"});
+  const list=state.news.filter(n=>+n.t+state.after*60000>=now).slice(0,12);
+  const cal=list.map(n=>{
+    const hit=state.matches(n),a=+n.t-state.before*60000,b=+n.t+state.after*60000;
+    const active=state.feedOK&&hit&&now>=a&&now<=b;
+    const text=!state.known?"รอค่าตั้ง":hit?(state.feedOK?(active?"อยู่ในช่วงหลบข่าว":`หยุด ${hm(a)}–${hm(b)}`):"รอปฏิทิน"):"ไม่หลบ";
+    return `<div class="nrow ${active?"blocking":""}">
+      <span class="nt">${day(+n.t)} ${hm(+n.t)}</span><span class="imp ${esc(n.impact)}" title="${esc(n.impact)}"></span>
+      <span>${esc(n.title)}</span><span class="nb">${text}</span></div>`;
   });
-  const st = dashData.newsStatus;
-  let empty = "ไม่มีข่าว USD ที่เหลือในสัปดาห์นี้";
-  if (st && !st.ok) empty = "โหลดปฏิทินข่าวจาก ForexFactory ไม่ได้ชั่วคราว ระบบจะลองใหม่อัตโนมัติทุก 10 นาที";
-  paintDisplay($("newsList"), cal.join("") || `<div class="pempty" style="height:80px">${empty}</div>`);
+  const empty=state.feedOK?"ไม่มีข่าว USD ที่เหลือในสัปดาห์นี้":"ปฏิทินข่าวยังไม่พร้อมหรือกำลังโหลด";
+  paintDisplay($("newsList"),cal.join("")||`<div class="pempty" style="height:80px">${empty}</div>`);
 }
 
 
