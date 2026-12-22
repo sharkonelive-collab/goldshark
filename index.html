@@ -7644,14 +7644,7 @@ async function renderLive() {
   const smooth = !liveNeedsFull && sig === liveSig && pastUnchanged;
   if (smooth) {
     if (!liveShown || ["time","open","high","low","close"].some(k => liveShown[k] !== tb[k])) {
-      if(S.ai){
-        cancelAnimationFrame(liveTw);liveTw=0;
-        try{
-          const prev=bars[bars.length-2];
-          if(liveShown&&prev&&prev.time===liveShown.time&&tb.time>liveShown.time)liveS.update(prev);
-          liveS.update(tb);liveShown={...tb};
-        }catch(e){liveS.setData(bars);liveShown={...tb};}
-      }else liveTween(bars[bars.length - 2], tb, dg);
+      liveTween(bars[bars.length - 2], tb, dg);                 // พอร์ต AI ก็ไหลแบบเดียวกับพอร์ต EA (tick มาทุก 2–3 วิ ถ้าวาดทีเดียวแท่งจะกระโดด)
     }
   }
   else {
