@@ -5299,7 +5299,7 @@ function aiInject(){
   const d=aiData,r=d.result||{},acc=r.account||{},ch=r.chart,tr=r.trade||{};
   const pos=(Array.isArray(tr.positions)?tr.positions:[]).filter(q=>q&&typeof q.open==="number"&&q.open>0)
     .map(q=>({s:q.side==="BUY"?1:-1,k:"m",p:q.open,v:+q.lot||0,pl:+q.pl||0,sl:+q.sl||0,tp:+q.tp||0}));
-  const skey=[aiCtx.code,r.at,r.state,tr.at||0,pos.length,ch&&ch.bars?ch.bars.length:0,ch&&ch.ob?ch.ob.length:0,ch&&ch.tl?ch.tl.length:0,d.login].join("|");
+  const skey=[aiCtx.code,r.at,r.state,tr.at||0,pos.length,ch&&ch.bars?ch.bars.length:0,ch&&ch.ob?ch.ob.length:0,ch&&ch.tl?ch.tl.length:0,ch&&ch.arm?ch.arm.length:0,d.login].join("|");
   if(aiSnap&&aiSnap._k===skey){aiSnap.online=aiWorking(d);aiSnap.tradeStatus=aiLabelNow;dashData.snapshot=aiSnap;return true;}
   const dg=ch?Math.max(0,Math.min(5,Math.round(+ch.digits)||2)):2,sum=(sd,k)=>pos.filter(o=>o.s===sd).reduce((a,o)=>a+(k?o[k]:1),0);
   const S={ai:true,_k:skey,online:aiWorking(d),time:Math.min(Date.now(),r.at||d.updated||Date.now()),account:d.login||"",server:d.server||"",symbol:d.symbol||"XAUUSD",broker:d.server||"",digits:dg,version:"",
@@ -5311,7 +5311,8 @@ function aiInject(){
     const sh=a=>a.map(b=>[b[0]-off,b[1],b[2],b[3],b[4]]),m5=Array.isArray(ch.m5)?ch.m5.filter(b=>Array.isArray(b)&&b.length>=5&&b.every(v=>typeof v==="number")):[];
     const h1=[];sh(bars).forEach(b=>{const k=Math.floor(b[0]/3600)*3600,l=h1[h1.length-1];if(l&&l[0]===k){l[2]=Math.max(l[2],b[2]);l[3]=Math.min(l[3],b[3]);l[4]=b[4];}else h1.push([k,b[1],b[2],b[3],b[4]]);});
     S.live=m5.length>=50?{ai:true,bid,ask,digits:dg,bars:sh(m5),h1,pos,pend:[]}:{ai:true,m15:true,bid,ask,digits:dg,bars:sh(bars),pos,pend:[]};
-    S.live.ob=(Array.isArray(ch.ob)?ch.ob:[]).filter(z=>Array.isArray(z)&&z.length>=4&&z[1]>z[0]&&(z[2]===1||z[2]===-1)).slice(0,8).map(z=>[z[0],z[1],z[2],z[3]-off]);
+    const armed=(Array.isArray(ch.arm)?ch.arm:[]).filter(z=>Array.isArray(z)&&z.length>=3);
+    S.live.ob=(Array.isArray(ch.ob)?ch.ob:[]).filter(z=>Array.isArray(z)&&z.length>=4&&z[1]>z[0]&&(z[2]===1||z[2]===-1)).slice(0,8).map(z=>[z[0],z[1],z[2],z[3]-off,armed.some(q=>q[2]===z[2]&&Math.abs(q[0]-z[0])<1e-6&&Math.abs(q[1]-z[1])<1e-6)?1:0]);
     S.live.tl=(Array.isArray(ch.tl)?ch.tl:[]).filter(l=>Array.isArray(l)&&l.length>=5&&l[2]>l[0]&&(l[4]===1||l[4]===-1)).slice(0,4).map(l=>[l[0]-off,l[1],l[2]-off,l[3],l[4]]);
     S.live.trend=["up","down","side"].includes(ch.trend)?ch.trend:"";
     if(+ch.bid>0&&+ch.ask>0)S.spread=Math.round((ask-bid)*Math.pow(10,dg));
@@ -7156,7 +7157,7 @@ function renderLiveZones(L, box) {
   if (!el) { el = document.createElement("div"); el.id = "liveZones"; box.appendChild(el); }
   liveZ = eaKindOf(dashData && dashData.license) === "km" && Array.isArray(L.zones) ? L.zones.filter(z => Array.isArray(z) && z[1] > z[0]) : [];
   liveZBid = +L.bid || 0; liveZDg = L.digits || 2;
-  const obZ = L.ai && Array.isArray(L.ob) ? L.ob.map(z => Object.assign([z[0], z[1], 0], { ob: z[2], t: z[3] })) : null;
+  const obZ = L.ai && Array.isArray(L.ob) ? L.ob.map(z => Object.assign([z[0], z[1], 0], { ob: z[2], t: z[3], arm: z[4] })) : null;
   if (!liveZHooked && liveC) {
     liveZHooked = true;
     liveC.timeScale().subscribeVisibleLogicalRangeChange(schedZones);
@@ -7190,12 +7191,12 @@ function placeLiveZones() {
     if (z.ob) { const x = liveC.timeScale().timeToCoordinate(Math.floor(z.t / (liveTFNow * 60)) * liveTFNow * 60 + TH_OFF / 1000); if (x != null && x > 0) left = Math.min(Math.round(x), Math.max(0, w - 90)); }
     return [Math.round(top), Math.max(2, Math.round(bot - top)), buy, z, left];
   }).filter(Boolean);
-  const key = w + "|" + items.map(i => i.slice(0, 3).join(",") + "," + i[4]).join(";");
+  const key = w + "|" + items.map(i => i.slice(0, 3).join(",") + "," + i[4] + "," + (i[3].arm || 0)).join(";");
   if (key !== liveZKey) {
     liveZKey = key;
     el.style.width = Math.max(0, w) + "px";
     el.innerHTML = items.map(([t, h, buy, z, left]) => z.ob
-      ? `<div class="lz ob ${buy ? "b" : "s"}" style="top:${t}px;height:${h}px;left:${left}px" title="OB M15 ฝั่ง${buy ? "ซื้อ" : "ขาย"} ${(+z[0]).toFixed(dg)} – ${(+z[1]).toFixed(dg)}"><span>OB M15 · ${buy ? "Buy" : "Sell"}</span></div>`
+      ? `<div class="lz ob ${buy ? "b" : "s"}" style="top:${t}px;height:${h}px;left:${left}px" title="OB M15 ฝั่ง${buy ? "ซื้อ" : "ขาย"} ${(+z[0]).toFixed(dg)} – ${(+z[1]).toFixed(dg)}"><span>OB M15 · ${buy ? "Buy" : "Sell"}${z.arm ? " · รอเข้า" : ""}</span></div>`
       : `<div class="lz ${buy ? "b" : "s"}" style="top:${t}px;height:${h}px" title="โซน ${buy ? "Buy" : "Sell"} ${(+z[0]).toFixed(dg)} – ${(+z[1]).toFixed(dg)}"><span>${buy ? "โซน Buy" : "โซน Sell"}${z[2] ? " · เด้ง " + z[2] + " ครั้ง" : ""}</span></div>`).join("");
   }
 }
@@ -7565,7 +7566,7 @@ function renderBaskets() {
     const TR = { up: ["ขาขึ้น", "buy"], down: ["ขาลง", "sell"], side: ["ไซด์เวย์", ""] }[L && L.trend];
     if (TR) h.push(`<div class="bk-ai"><div class="sg"><span>เทรนด์ M15</span><b class="${TR[1]}">${TR[0]}</b></div>${((L && L.tl) || []).map(l => `<p>${l[4] < 0 ? "เส้นแนวต้าน" : "เส้นแนวรับ"} ${f(l[1])} → ${f(l[3])}</p>`).join("")}</div>`);
     const obs = (L && L.ob) || [];
-    if (obs.length) h.push(`<div class="bk-ai"><div class="sg"><span>โซน OB M15 ที่ AI เฝ้าอยู่</span></div>${obs.slice().sort((x, y) => y[1] - x[1]).map(z => `<p><i class="side-tag ${z[2] > 0 ? "b" : "s"}">${z[2] > 0 ? "Buy" : "Sell"}</i> ${f(z[0])} – ${f(z[1])}</p>`).join("")}</div>`);
+    if (obs.length) h.push(`<div class="bk-ai"><div class="sg"><span>โซน OB M15 ที่ AI เฝ้าอยู่</span></div>${obs.slice().sort((x, y) => y[1] - x[1]).map(z => `<p><i class="side-tag ${z[2] > 0 ? "b" : "s"}">${z[2] > 0 ? "Buy" : "Sell"}</i> ${f(z[0])} – ${f(z[1])}${z[4] ? " · <b>รอเข้าเมื่อราคาแตะ</b>" : ""}</p>`).join("")}</div>`);
     const sg = a ? String(a.signal) : "";
     h.push(`<div class="bk-ai"><div class="sg"><span>สัญญาณ AI ล่าสุด</span><b class="${sg === "BUY" ? "buy" : sg === "SELL" ? "sell" : ""}">${esc(sg || "–")}</b></div>
       <p>${esc(a && a.summary ? a.summary : "รอผลวิเคราะห์จาก Agent")}</p>
@@ -7729,7 +7730,8 @@ function renderEaBadge() {
     const Lv = S.live, ob = (Lv && Lv.ob) || [], dg = (Lv && Lv.digits) || 2, bid = Lv ? +Lv.bid : 0;
     if (bid && ob.length) {
       const inZ = ob.find(z => bid >= z[0] && bid <= z[1]);
-      const dn = ob.filter(z => z[2] > 0 && z[1] < bid).sort((x, y) => y[1] - x[1])[0], up = ob.filter(z => z[2] < 0 && z[0] > bid).sort((x, y) => x[0] - y[0])[0];
+      const use = ob.some(z => z[4]) ? ob.filter(z => z[4]) : ob;      // มีโซนที่อนุมัติแล้ว → บอกเฉพาะโซนที่จะเข้าจริง
+      const dn = use.filter(z => z[2] > 0 && z[1] < bid).sort((x, y) => y[1] - x[1])[0], up = use.filter(z => z[2] < 0 && z[0] > bid).sort((x, y) => x[0] - y[0])[0];
       wait = inZ ? `ราคาอยู่ในโซน ${inZ[2] > 0 ? "Buy" : "Sell"} ${inZ[0].toFixed(dg)}–${inZ[1].toFixed(dg)} · รอแท่ง M15 ปิดให้ AI ตัดสิน`
         : [dn ? `รอ Buy ${dn[1].toFixed(dg)} (อีก ${(bid - dn[1]).toFixed(2)})` : "", up ? `รอ Sell ${up[0].toFixed(dg)} (อีก ${(up[0] - bid).toFixed(2)})` : ""].filter(Boolean).join(" · ");
     }
