@@ -3323,10 +3323,13 @@ function putText(el, value) {
 }
 
 /* ============ API ============ */
+const READ_DEADLINE_ACTIONS = new Set(["me","live_ping","ai_status","rank_list","rank_members","rank_member_ports"]);
 async function api(action, data = {}) {
   if (!API_URL) return demoApi(action, data);
+  const ctrl = READ_DEADLINE_ACTIONS.has(action) && typeof AbortController !== "undefined" ? new AbortController() : null;
+  const deadline = ctrl ? setTimeout(() => ctrl.abort(), 35000) : null;
   try {
-    const r = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, ...data }) });
+    const r = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, ...data }), ...(ctrl ? {signal:ctrl.signal} : {}) });
     const j = await r.json();
     if (!j.ok && (j.busy || /ผิดรูปแบบ|ตอบช้าเกิน|เชื่อมต่อหลังบ้านไม่ได้/.test(j.error || ""))) {
       console.warn("GoldShark API:", j.error);
@@ -3334,8 +3337,9 @@ async function api(action, data = {}) {
     }
     return j;
   } catch (e) {
+    if (ctrl && ctrl.signal.aborted) return {ok:false,busy:true,error:"เซิร์ฟเวอร์ตอบช้า กรุณาลองใหม่"};
     return { ok: false, error: "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่" };
-  }
+  } finally { if (deadline !== null) clearTimeout(deadline); }
 }
 
 /* ============ demo data (โหมดตัวอย่าง เมื่อเปิดไฟล์ในเครื่อง) ============ */
@@ -3733,7 +3737,7 @@ function logout(msg) {
 $("logoutBtn").addEventListener("click", () => logout());
 
 /* ============ member dashboard ============ */
-let meBusy = false, meSeq = 0, meFlight = null, fastTimer = null;
+let meBusy = false, meSeq = 0, meFlight = null, fastTimer = null, meBackoffUntil = 0;
 function meCacheKey(code) { return "gs_me_" + String(session.token || "").slice(-12) + "_" + (code || session.port || store.get("gs_port") || ""); }
 function meCacheGet(code) { try { return JSON.parse(store.get(meCacheKey(code)) || "null"); } catch (e) { return null; } }
 function meCachePut(r) {
@@ -3743,7 +3747,7 @@ function meCachePut(r) {
 
 async function loadMe(auto) {
   if (session.mode !== "user" || !session.token) return false;
-  if (auto === true && (document.hidden || meBusy || prefetchFlight)) return true;
+  if (auto === true && (document.hidden || meBusy || prefetchFlight || livePollBusy || Date.now() < meBackoffUntil)) return true;
   const owner = session, seq = ++meSeq, want = session.port || store.get("gs_port") || "";
   // Keep at most one foreground dashboard request in flight. New port selections
   // invalidate older queued selections; do not let stale responses switch the port back.
@@ -3759,12 +3763,14 @@ async function loadMe(auto) {
   $("syncing").hidden = true;
   $("dashView").classList.remove("port-loading");
   if (!r.ok) {
+    if (auto === true && !r.auth) meBackoffUntil = Date.now() + 60000;
     // ออกจากระบบเฉพาะตอนโทเคนใช้ไม่ได้จริง · หลังบ้านช้า/กำลังอัปเดต/เน็ตหลุด → เก็บการเข้าสู่ระบบไว้ แล้วลองใหม่
     if (r.auth || /^(กรุณาเข้าสู่ระบบใหม่|หมดเวลาเข้าสู่ระบบ|ไม่พบบัญชีสมาชิก)/.test(r.error || "")) { authFailed = true; logout(r.error); }
     else if (auto === true && r.busy) { $("lastSync").textContent = "เชื่อมต่อช้า จะลองใหม่อัตโนมัติ"; }
     else toast(r.error);
     return false;
   }
+  meBackoffUntil = 0;
   applyMe(r);
   return true;
 }
@@ -3806,7 +3812,7 @@ function payNotice(kind, text) {
 const PREFETCH_FRESH = 3 * 60 * 1000;
 let prefetchFlight = null, prefetchAt = 0;
 async function prefetchPort(code) {
-  if (session.mode !== "user" || document.hidden || meBusy || prefetchFlight || Date.now() - prefetchAt < 15000) return;
+  if (session.mode !== "user" || document.hidden || meBusy || prefetchFlight || livePollBusy || aiReadFlight || Date.now() - prefetchAt < 45000) return;
   const owner = session;
   prefetchAt = Date.now();
   const flight = api("me", { token: owner.token, code });
@@ -4027,8 +4033,7 @@ function startMemberTimers() {
   clearInterval(timer);
   autoLeft = autoSec();
   timer = setInterval(autoTick, 1000);
-  clearInterval(fastTimer);
-  fastTimer = setInterval(() => { if (dashData && (dashData.payments || []).some(x => x.status === "pending")) loadMe(true); }, 20000);
+  clearInterval(fastTimer); fastTimer = null; meBackoffUntil = 0;
 }
 
 /* ---- แถบ HEDGING ที่หน้าสถานะ (EA 2.25+) ---- */
@@ -4408,12 +4413,12 @@ function renderSessions(m, dm) {
 
 function renderProfit() {
   const sn = dashData && dashData.snapshot, lic = dashData && dashData.license;
-  const key = () => JSON.stringify([lic?.code,lic?.currency,sn?.hourly,sn?.daily,sn?.balance,Math.floor(Date.now()/3600000),calSt]);
-  if (renderProfit.lastKey === key()) return;
+  const key = JSON.stringify([lic?.code,lic?.currency,sn?.hourly,sn?.daily,sn?.balance,Math.floor(Date.now()/3600000),calSt]);
+  if (renderProfit.lastKey === key) return;
   const m = hourlyMap(), dm = dailyMap();
   renderCal(dm);
   renderSessions(m, dm);
-  renderProfit.lastKey = key();
+  renderProfit.lastKey = key;
 }
 
 
@@ -5315,7 +5320,7 @@ $('memberPortDlg').addEventListener('close',()=>{memberPortSeq++;memberPortData=
 
 
 // AI Trading state is in memory only; never cache keys or private analysis in localStorage.
-let aiCtx=null,aiSeq=0,aiData=null,aiAt=0,aiFlight=false,aiMutating=false,aiFormTouched=false;
+let aiCtx=null,aiSeq=0,aiData=null,aiAt=0,aiFlight=false,aiMutating=false,aiFormTouched=false,aiReadFlight=null;
 const aiVisible=()=>curPage==="ai"||curPage==="setup"||curPage==="port"||curPage==="cfg";
 function aiReset(){
   aiSeq++;aiCtx=null;aiData=null;aiAt=0;aiFlight=false;aiMutating=false;aiFormTouched=false;
@@ -5506,7 +5511,7 @@ function aiPaint(){
   const tr=r&&r.trade,trOn=!!(d&&d.ok&&d.configured&&d.trade),posList=tr&&Array.isArray(tr.positions)?tr.positions:[];
   $("aiLiveNote").hidden=!trOn;$("aiLockNote").hidden=trOn;
   $("aiCapNote").textContent=trOn?`AI เปิดออเดอร์ได้พร้อมกันสูงสุด ${d.maxPos||1} ออเดอร์ · ความเสี่ยงต่อออเดอร์ไม่เกินเพดานต่อไม้ · ขาดทุนของ AI ในวันนั้นถึงเพดานต่อวันแล้วหยุดเปิดเพิ่ม`:"เพดานนี้เป็นค่าที่เตรียมไว้ AI ยังไม่ได้รับอนุญาตให้เปิดออเดอร์ (เปิดได้ที่หน้าติดตั้ง)";
-  $("aiTradeView").hidden=!trOn;$("aiTradeLast").textContent=aiTradeText(tr);$("aiPosList").innerHTML=aiPosHtml(posList);
+  $("aiTradeView").hidden=!trOn;$("aiTradeLast").textContent=aiTradeText(tr);paintDisplay($("aiPosList"),aiPosHtml(posList));
   if(trOn&&d.auto)$("aiAutoState").textContent="วิเคราะห์อัตโนมัติทุก 15 นาที · เปิดออเดอร์ตามสัญญาณ BUY / SELL";
   const showPort=!!(d&&d.ok&&d.configured);
   $("secAIPort").hidden=!showPort;
@@ -5536,18 +5541,21 @@ function aiPaint(){
   $("aiRefresh").disabled=aiFlight||aiMutating;
 }
 async function aiLoad(force=false){
-  if(!aiVisible())return;
+  if(!aiVisible()||document.hidden)return;
   const c=aiContext();
   if(!c){if(aiCtx)aiReset();return;}
   if(!aiCtx||aiCtx.owner!==c.owner||aiCtx.code!==c.code){aiReset();aiCtx=c;}
   // หน้า EA Ports: พอร์ตที่ไม่ได้เชื่อม AI เช็กห่าง ๆ (5 นาที) ไม่ให้กวนหลังบ้าน
-  const aiGap=curPage==="port"&&!(aiData&&aiData.configured)?300000:60000;
-  if(aiMutating||aiFlight||(!force&&Date.now()-aiAt<aiGap))return;
+  const aiGap=(curPage==="port"||curPage==="cfg")&&!(aiData&&aiData.configured)?300000:60000;
+  if(aiMutating||aiFlight||aiReadFlight||(!force&&(meBusy||prefetchFlight||livePollBusy||Date.now()-aiAt<aiGap)))return;
   if(!API_URL){aiPaint();return;}
   if(!aiData&&aiMark[c.code]){try{const k=JSON.parse(store.get("gs_ai_last")||"null");if(k&&k.code===c.code&&k.data&&k.data.ok&&k.data.configured)aiData=k.data;}catch(e){}}
   const seq=++aiSeq;aiFlight=true;aiPaint();
-  const r=await api("ai_status",{token:c.owner.token,code:c.code});
-  if(seq!==aiSeq)return;
+  const flight=api("ai_status",{token:c.owner.token,code:c.code});
+  aiReadFlight=flight;
+  let r;
+  try{r=await flight;}finally{if(aiReadFlight===flight)aiReadFlight=null;}
+  if(seq!==aiSeq){if(aiVisible()&&!document.hidden)queueMicrotask(()=>aiLoad());return;}
   aiFlight=false;
   if(!aiCurrent(c))return;
   aiData=r;aiAt=Date.now();
@@ -5651,7 +5659,7 @@ function setPage(pg, opts = {}) {
   $("dashView").dataset.pg = pg;
   document.querySelectorAll(".rail a[data-pg]").forEach(a => a.classList.toggle("active", a.dataset.pg === pg && !a.dataset.open));
   pageTitle(); renderEaUpd();
-  if (aiVisible()) aiLoad(pg !== "port" && pg !== "cfg");
+  if (aiVisible()) aiLoad();
   if (pg === "rank") rankLoad().finally(()=>{if(curPage==="rank")memberRankLoad();});
   if (opts.open) { const t = $(opts.open); if (t) { if (t.tagName === "DETAILS") t.open = true; setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 30); } }
   else if (!opts.keepScroll) window.scrollTo({ top: 0 });
@@ -5864,12 +5872,12 @@ function renderDigitNotice() {
     : `ถ้าโบรกเกอร์ของคุณแสดงราคาทอง<b>ทศนิยม 3 ตำแหน่ง</b> (เช่น 4161.085) กรุณาแจ้งแอดมินก่อนเริ่มใช้งาน เพื่อตั้งค่าให้เหมาะกับโบรก`;
 }
 
-/* ============ รีเฟรชอัตโนมัติเบื้องหลังทุก 30 วิ ============ */
-const autoSec = () => 30;
-let autoLeft = autoSec();
+/* ============ รีเฟรชข้อมูลสมาชิก: 60 วิ / รอตรวจสลิป 20 วิ ============ */
+const autoSec = () => dashData && (dashData.payments || []).some(x => x.status === "pending") ? 20 : 60;
+let autoLeft = 60;
 function autoTick() {
-  if (document.hidden || refreshing || meBusy) return;           // ไม่เปิดดูอยู่ → หยุดนับ
-  autoLeft--;
+  if (document.hidden || refreshing || meBusy || prefetchFlight || livePollBusy || Date.now() < meBackoffUntil) return;
+  autoLeft = Math.min(autoLeft, autoSec()) - 1;
   if (autoLeft <= 0) { autoLeft = autoSec(); loadMe(true); }
 }
 
@@ -7569,17 +7577,18 @@ async function renderLive() {
   $("liveSum").innerHTML = sums.join("") || `<div class="ls">${S.ai ? "AI ยังไม่มีออเดอร์ที่เปิดอยู่ · ราคาล่าสุด" : "ไม่มี Order ที่เปิดอยู่ · ราคาปัจจุบัน"} <b>${(+L.bid).toFixed(dg)}</b></div>`;
 }
 
-// โหมดดูสด: อยู่หน้าพอร์ตและพอร์ตนี้มีกราฟ (EA 2.30+) → ขอข้อมูลใหม่ทุก 10 วิ (EA จะส่งถี่ขึ้นเองตอนมีคนดู)
-let livePollBusy = false;
+// โหมดดูสด: Firebase ตามเดิม; fallback 30 วิ / keepalive 60 วิ
+let livePollBusy = false, livePingCode = "";
 setInterval(async () => {
   if (document.hidden || curPage !== "port" || livePollBusy || !session || !session.token) return;
   const S = dashData && dashData.snapshot, L = dashData && dashData.license;
-  if (!S || S.ai || !S.live || !L || L.code !== session.port || meBusy) return;
+  if (!S || S.ai || !S.live || !L || L.code !== session.port || meBusy || prefetchFlight) return;
   const owner = session;
   if (!API_URL) { return; }                                    // โหมดตัวอย่าง: ใช้ตัวจำลองราคาสดด้านล่าง
   // มีราคาสดจาก Firebase แล้ว → ping แค่นาทีละครั้ง (ให้ EA รู้ว่ายังมีคนดู) ประหยัดโควต้า Vercel
-  if (fbESKey === L.fbKey && fbTickAt && Date.now() - fbTickAt < 15000 && Date.now() - livePingAt < 60000) return;
-  livePingAt = Date.now();
+  const fbFresh = !!(fbESKey === L.fbKey && fbTickAt && Date.now() - fbTickAt < 15000);
+  if (livePingCode === L.code && Date.now() - livePingAt < (fbFresh ? 60000 : 30000)) return;
+  livePingCode = L.code; livePingAt = Date.now();
   livePollBusy = true;
   try {
     const r = await api("live_ping", { token: session.token, code: L.code });
@@ -7809,9 +7818,10 @@ function applyTick(d, quiet) {
     renderLive(); renderBaskets(); renderPerp(); renderHdrPx(); renderEaBadge();
     // ตัวเลขด้านบนอัปเดตตาม (ไม่ render ทั้งหน้า)
     const fl = S.equity - S.balance;
-    $("dBal").textContent = fmt(S.balance); $("dEq").textContent = fmt(S.equity);
-    $("dFlt").textContent = signed(fl); $("dFlt").className = "num " + cls(fl);
-    $("dFltSub").textContent = (S.buyCount ? `Buy ${signed(S.buyPL)}` : "") + (S.buyCount && S.sellCount ? " · " : "") + (S.sellCount ? `Sell ${signed(S.sellPL)}` : "") || "ไม่มี Order ค้าง";
+    putText($("dBal"),fmt(S.balance)); putText($("dEq"),fmt(S.equity));
+    const floatEl=$("dFlt"), floatClass="num " + cls(fl);
+    putText(floatEl,signed(fl)); if(floatEl.className!==floatClass)floatEl.className=floatClass;
+    putText($("dFltSub"),(S.buyCount ? `Buy ${signed(S.buyPL)}` : "") + (S.buyCount && S.sellCount ? " · " : "") + (S.sellCount ? `Sell ${signed(S.sellPL)}` : "") || "ไม่มี Order ค้าง");
   });
 }
 function fbSync() {
@@ -7923,7 +7933,7 @@ function renderPerp() {
   const pos = (L.pos || []).slice().sort((a, b) => (b.s - a.s) || (b.s > 0 ? b.p - a.p : a.p - b.p)), pend = L.pend || [];
   $("ppNPos").textContent = pos.length; $("ppNOrd").textContent = pend.length;
   const tot = pos.reduce((a, o) => a + +o.pl, 0), lots = pos.reduce((a, o) => a + +o.v, 0);
-  $("ppTot").innerHTML = pos.length ? `uPnL <b class="${cls(tot)}">${signed(tot)}</b> · ${fmt(lots)} lot` : "";
+  paintDisplay($("ppTot"),pos.length ? `uPnL <b class="${cls(tot)}">${signed(tot)}</b> · ${fmt(lots)} lot` : "");
   const KN = { m: "", b: "Balloon", h: "Hedge", r: "Recovery", x: "X", u: "กดมือ" };
   if (ppTab === "pos") {
     paintDisplay($("ppTable"), !pos.length ? `<div class="pp-empty">ไม่มีตำแหน่งที่เปิดอยู่</div>` : `<table><thead><tr><th>Symbol</th><th>Size</th><th>Entry</th><th class="hide-m">${S.ai ? "SL" : "Mark"}</th><th>PnL</th><th class="hide-m">${S.ai ? "TP" : "Move"}</th></tr></thead><tbody>${pos.map(o => {
