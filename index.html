@@ -2272,6 +2272,15 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
 .bk-ai{margin-top:12px;padding-top:12px;border-top:1px solid rgba(140,170,225,.1);display:grid;gap:8px;font-size:13px;color:var(--muted)}
 .bk-ai .sg{display:flex;align-items:baseline;gap:10px}.bk-ai .sg b{font-size:20px;font-weight:600;color:var(--text)}.bk-ai .sg b.buy{color:#49d2aa}.bk-ai .sg b.sell{color:#ff8091}
 .bk-ai p{margin:0;line-height:1.6}.bk-ai .btn{justify-self:start}
+/* หน้าตั้งค่า: พอร์ต AI แสดงชุดค่าของ AI แทนค่าของ EA */
+#aiCfgCard{display:none}
+#dashView[data-pg="cfg"].aimode > #aiCfgCard{display:block}
+#dashView[data-pg="cfg"].aimode > #cfgCard,#dashView[data-pg="cfg"].aimode > #setStrip{display:none!important}
+.aicfg{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.aicfg fieldset{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0;display:grid;gap:10px;align-content:start;min-width:0}
+.aicfg legend{padding:0 8px;font-weight:600;font-size:14px}
+.aicfg .rowl{display:grid;gap:6px;font-size:13px;color:var(--muted)}.aicfg .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.aicfg .sw{display:flex;align-items:center;gap:10px;font-size:13.5px}.aicfg .pnote{margin:0}
 .ptab .ai-x{margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:600;color:#E9C46A;border:1px solid rgba(233,196,106,.45)}
 .ai-pos{display:grid;gap:6px}.ai-pos:empty{display:none}
 .ai-pos-row{display:grid;grid-template-columns:64px 70px 1fr 1fr 1fr 90px;gap:8px;align-items:center;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px;font-variant-numeric:tabular-nums}
@@ -2640,7 +2649,7 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
       <label>เพดานขาดทุนต่อไม้ (%)<input type="number" id="aiRiskIn" min="0.01" max="2" step="0.01" placeholder="กำหนดเอง" required></label>
       <label>เพดานขาดทุนต่อวัน (%)<input type="number" id="aiDailyIn" min="0.01" max="5" step="0.01" placeholder="กำหนดเอง" required></label>
     </div>
-    <label class="ai-check"><input type="checkbox" id="aiAutoIn"> วิเคราะห์อัตโนมัติทุก 30 นาที (ใช้โควตา API ของคุณ)</label>
+    <label class="ai-check"><input type="checkbox" id="aiAutoIn"> วิเคราะห์อัตโนมัติทุก 15 นาที (ใช้โควตา API ของคุณ)</label>
     <div class="ai-trade-box" id="aiTradeBox">
       <label class="ai-check"><input type="checkbox" id="aiTradeIn"> <b>ให้ AI เปิดออเดอร์จริงตามสัญญาณ</b> (ปิดไว้ = วิเคราะห์อย่างเดียว)</label>
       <div class="ai-trade-more" id="aiTradeMore" hidden>
@@ -2807,6 +2816,41 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
     </div>
     <div id="newsList"></div>
     <p class="pnote">ปฏิทินข่าวจาก ForexFactory อัปเดตทุกชั่วโมง เวลาตามเครื่องที่เปิดดู เปิด/ปิดและตั้งช่วงหลบข่าวได้ด้านล่าง</p>
+  </section>
+
+  <section class="card cfg ai-cfg" id="aiCfgCard" data-pages="cfg">
+    <div class="cfg-head">
+      <div class="card-label" style="flex:1">ตั้งค่า AI Trading ของพอร์ตนี้</div>
+      <button class="btn primary" id="aiCfgSave" disabled>บันทึกการตั้งค่า</button>
+    </div>
+    <p class="cfg-hint">บันทึกแล้ว AI ใช้ค่าใหม่ในรอบวิเคราะห์ถัดไป (ไม่เกิน 15 นาที) · ออเดอร์ที่เปิดอยู่แล้วไม่ถูกแก้ · เวลาทั้งหมดเป็นเวลาไทย</p>
+    <div class="aicfg" id="aiCfgForm">
+      <fieldset><legend>1 · Lot size</legend>
+        <label class="rowl"><span>วิธีคิดล็อต</span><select class="field" id="acLotMode"><option value="risk">คำนวณจากความเสี่ยง % ต่อออเดอร์ (ที่ตั้งตอนเชื่อม AI)</option><option value="fixed">ล็อตคงที่</option></select></label>
+        <label class="rowl" id="acLotRow"><span>ล็อตต่อออเดอร์</span><input class="field" id="acLot" type="number" min="0.01" max="100" step="0.01" inputmode="decimal"></label>
+        <p class="pnote">ล็อตคงที่ยังติดเพดานขาดทุนต่อวันของพอร์ต ถ้าล็อตที่ตั้งทำให้เสี่ยงเกินเพดานที่เหลือ AI จะไม่เปิดออเดอร์นั้น</p></fieldset>
+      <fieldset><legend>2 · เป้ากำไรรายวัน</legend>
+        <label class="sw"><input type="checkbox" id="acTargetOn"><span class="track"></span><span>ถึงเป้าแล้วหยุดเปิดออเดอร์ใหม่จนถึงเที่ยงคืน</span></label>
+        <label class="rowl"><span>เป้ากำไรต่อวัน (สกุลเงินของบัญชี)</span><input class="field" id="acTarget" type="number" min="0" step="1" inputmode="decimal"></label></fieldset>
+      <fieldset><legend>3 · กำหนดขาดทุน</legend>
+        <label class="sw"><input type="checkbox" id="acLossOn"><span class="track"></span><span>ขาดทุนถึงที่กำหนดแล้วหยุดเปิดออเดอร์ใหม่จนถึงเที่ยงคืน</span></label>
+        <label class="rowl"><span>ขาดทุนสูงสุดต่อวัน (สกุลเงินของบัญชี)</span><input class="field" id="acLoss" type="number" min="0" step="1" inputmode="decimal"></label>
+        <p class="pnote">นับเฉพาะออเดอร์ของ AI ในวันนี้ (ที่ปิดแล้ว + ที่ลอยอยู่) · ออเดอร์ที่ถืออยู่ไม่ถูกปิด ยังมี SL/TP ของตัวเอง</p></fieldset>
+      <fieldset><legend>4 · หลบข่าว</legend>
+        <label class="sw"><input type="checkbox" id="acNewsOn"><span class="track"></span><span>ช่วงข่าว USD ไม่วางคำสั่งใหม่ และยกเลิกคำสั่งรอ</span></label>
+        <div class="row2"><label class="rowl"><span>ก่อนข่าว (นาที)</span><input class="field" id="acNewsBefore" type="number" min="0" max="240" step="5" inputmode="numeric"></label>
+        <label class="rowl"><span>หลังข่าว (นาที)</span><input class="field" id="acNewsAfter" type="number" min="0" max="240" step="5" inputmode="numeric"></label></div>
+        <label class="sw"><input type="checkbox" id="acNewsMed"><span class="track"></span><span>หลบข่าวระดับกลางด้วย (ปิด = เฉพาะข่าวแรง)</span></label></fieldset>
+      <fieldset><legend>5 · เวลาการเทรด</legend>
+        <label class="sw"><input type="checkbox" id="acTimeOn"><span class="track"></span><span>เทรดเฉพาะช่วงเวลาที่กำหนด</span></label>
+        <div class="row2"><label class="rowl"><span>เริ่ม</span><input class="field" id="acTimeFrom" type="time"></label>
+        <label class="rowl"><span>ถึง</span><input class="field" id="acTimeTo" type="time"></label></div></fieldset>
+      <fieldset><legend>6 · กำหนดช่วงเวลาพักเทรด</legend>
+        <p class="pnote" style="margin-top:0">ช่วงที่ไม่ให้ AI เปิดออเดอร์ใหม่ ตั้งได้ 3 ช่วง (เว้นว่าง = ไม่ใช้)</p>
+        <div class="row2"><label class="rowl"><span>ช่วงที่ 1 · เริ่ม</span><input class="field" id="acB1a" type="time"></label><label class="rowl"><span>ถึง</span><input class="field" id="acB1b" type="time"></label></div>
+        <div class="row2"><label class="rowl"><span>ช่วงที่ 2 · เริ่ม</span><input class="field" id="acB2a" type="time"></label><label class="rowl"><span>ถึง</span><input class="field" id="acB2b" type="time"></label></div>
+        <div class="row2"><label class="rowl"><span>ช่วงที่ 3 · เริ่ม</span><input class="field" id="acB3a" type="time"></label><label class="rowl"><span>ถึง</span><input class="field" id="acB3b" type="time"></label></div></fieldset>
+    </div>
   </section>
 
   <section class="card cfg" id="cfgCard" data-pages="cfg">
@@ -5260,7 +5304,7 @@ $('memberPortDlg').addEventListener('close',()=>{memberPortSeq++;memberPortData=
 
 // AI Trading state is in memory only; never cache keys or private analysis in localStorage.
 let aiCtx=null,aiSeq=0,aiData=null,aiAt=0,aiFlight=false,aiMutating=false,aiFormTouched=false;
-const aiVisible=()=>curPage==="ai"||curPage==="setup"||curPage==="port";
+const aiVisible=()=>curPage==="ai"||curPage==="setup"||curPage==="port"||curPage==="cfg";
 function aiReset(){
   aiSeq++;aiCtx=null;aiData=null;aiAt=0;aiFlight=false;aiMutating=false;aiFormTouched=false;
   $("aiSetupForm").reset();aiSymSync();aiTradeSync();aiPaint();
@@ -5283,7 +5327,8 @@ function aiTradeText(t){
   const when=t.at?" · "+new Date(t.at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"}):"";
   if(t.action==="opened")return `รอบล่าสุด: เปิด ${t.side} ${typeof t.lot==="number"?t.lot.toFixed(2):"–"} lot ที่ ${typeof t.price==="number"?t.price.toFixed(2):"–"} · SL ${typeof t.sl==="number"?t.sl.toFixed(2):"–"} · TP ${typeof t.tp==="number"?t.tp.toFixed(2):"–"}${typeof t.rr==="number"?" · R:R 1:"+t.rr.toFixed(1):""}${typeof t.tp1==="number"?" · เป้าแรก "+t.tp1.toFixed(2)+" (ปิดครึ่ง)":""}${when}`;
   if(t.action==="failed")return `รอบล่าสุด: ส่งคำสั่งไม่สำเร็จ · ${t.reason||""}${when}`;
-  return `รอบล่าสุด: ไม่เปิดออเดอร์ · ${t.reason||""}${when}`;
+  if(Array.isArray(t.pending)&&t.pending.length)return `รอบล่าสุด: วางคำสั่งรอ ${t.pending.length} คำสั่ง · ${t.pending.map(q=>`${q.side==="BUY"?"Buy":"Sell"} Limit ${typeof q.price==="number"?q.price.toFixed(2):"–"}${typeof q.rr==="number"?" (R:R 1:"+q.rr.toFixed(1)+")":""}`).join(" · ")}${when}`;
+  return `รอบล่าสุด: ${t.note||t.reason?"":"ไม่เปิดออเดอร์"}${t.note||t.reason||""}${when}`;
 }
 $("aiPortOpen").addEventListener("click",()=>setPage("ai"));
 /* ===== พอร์ตที่ใช้ AI Trading: ป้อนข้อมูลจาก Agent เข้าโครงเดิมของหน้า EA Ports (สถานะ / กราฟ / Positions) ===== */
@@ -5299,7 +5344,7 @@ function aiInject(){
   const d=aiData,r=d.result||{},acc=r.account||{},ch=r.chart,tr=r.trade||{};
   const pos=(Array.isArray(tr.positions)?tr.positions:[]).filter(q=>q&&typeof q.open==="number"&&q.open>0)
     .map(q=>({s:q.side==="BUY"?1:-1,k:"m",p:q.open,v:+q.lot||0,pl:+q.pl||0,sl:+q.sl||0,tp:+q.tp||0}));
-  const skey=[aiCtx.code,r.at,r.state,tr.at||0,pos.length,ch&&ch.bars?ch.bars.length:0,ch&&ch.ob?ch.ob.length:0,ch&&ch.tl?ch.tl.length:0,ch&&ch.arm?ch.arm.length:0,d.login].join("|");
+  const skey=[aiCtx.code,r.at,r.state,tr.at||0,pos.length,(tr.pending||[]).length,ch&&ch.bars?ch.bars.length:0,ch&&ch.ob?ch.ob.length:0,ch&&ch.tl?ch.tl.length:0,ch&&ch.arm?ch.arm.length:0,d.login].join("|");
   if(aiSnap&&aiSnap._k===skey){aiSnap.online=aiWorking(d);aiSnap.tradeStatus=aiLabelNow;dashData.snapshot=aiSnap;return true;}
   const dg=ch?Math.max(0,Math.min(5,Math.round(+ch.digits)||2)):2,sum=(sd,k)=>pos.filter(o=>o.s===sd).reduce((a,o)=>a+(k?o[k]:1),0);
   const S={ai:true,_k:skey,online:aiWorking(d),time:Math.min(Date.now(),r.at||d.updated||Date.now()),account:d.login||"",server:d.server||"",symbol:d.symbol||"XAUUSD",broker:d.server||"",digits:dg,version:"",
@@ -5310,7 +5355,8 @@ function aiInject(){
     const off=Math.round(+ch.toff)||0,last=bars[bars.length-1][4],bid=+ch.bid>0?+ch.bid:last,ask=+ch.ask>0?+ch.ask:bid;   // เวลาโบรก → UTC (กราฟแสดงเป็นเวลาไทยเหมือนพอร์ต EA)
     const sh=a=>a.map(b=>[b[0]-off,b[1],b[2],b[3],b[4]]),m5=Array.isArray(ch.m5)?ch.m5.filter(b=>Array.isArray(b)&&b.length>=5&&b.every(v=>typeof v==="number")):[];
     const h1=[];sh(bars).forEach(b=>{const k=Math.floor(b[0]/3600)*3600,l=h1[h1.length-1];if(l&&l[0]===k){l[2]=Math.max(l[2],b[2]);l[3]=Math.min(l[3],b[3]);l[4]=b[4];}else h1.push([k,b[1],b[2],b[3],b[4]]);});
-    S.live=m5.length>=50?{ai:true,bid,ask,digits:dg,bars:sh(m5),h1,pos,pend:[]}:{ai:true,m15:true,bid,ask,digits:dg,bars:sh(bars),pos,pend:[]};
+    const pend=(Array.isArray(tr.pending)?tr.pending:[]).filter(q=>q&&typeof q.price==="number"&&q.price>0).map(q=>({s:q.side==="BUY"?1:-1,t:"limit",p:q.price,v:+q.lot||0,sl:+q.sl||0,tp:+q.tp||0}));
+    S.live=m5.length>=50?{ai:true,bid,ask,digits:dg,bars:sh(m5),h1,pos,pend}:{ai:true,m15:true,bid,ask,digits:dg,bars:sh(bars),pos,pend};
     const armed=(Array.isArray(ch.arm)?ch.arm:[]).filter(z=>Array.isArray(z)&&z.length>=3);
     S.live.ob=(Array.isArray(ch.ob)?ch.ob:[]).filter(z=>Array.isArray(z)&&z.length>=4&&z[1]>z[0]&&(z[2]===1||z[2]===-1)).slice(0,8).map(z=>[z[0],z[1],z[2],z[3]-off,armed.some(q=>q[2]===z[2]&&Math.abs(q[0]-z[0])<1e-6&&Math.abs(q[1]-z[1])<1e-6)?1:0]);
     S.live.tl=(Array.isArray(ch.tl)?ch.tl:[]).filter(l=>Array.isArray(l)&&l.length>=5&&l[2]>l[0]&&(l[4]===1||l[4]===-1)).slice(0,4).map(l=>[l[0]-off,l[1],l[2]-off,l[3],l[4]]);
@@ -5349,6 +5395,41 @@ $("aiSymbolPick").addEventListener("change",()=>{
   inp.value=other?"":sel.value;inp.hidden=!other;inp.required=other;
   if(other)inp.focus();
 });
+const AC_IDS=["acLotMode","acLot","acTargetOn","acTarget","acLossOn","acLoss","acNewsOn","acNewsBefore","acNewsAfter","acNewsMed","acTimeOn","acTimeFrom","acTimeTo","acB1a","acB1b","acB2a","acB2b","acB3a","acB3b"];
+let aiCfgSaved="",aiCfgTouched=false;
+function aiCfgRead(){
+  const v=id=>$(id).value,c=id=>$(id).checked,br=[];
+  [["acB1a","acB1b"],["acB2a","acB2b"],["acB3a","acB3b"]].forEach(([a,b])=>{if(v(a)&&v(b)&&v(a)!==v(b))br.push([v(a),v(b)]);});
+  return {lotMode:v("acLotMode")==="fixed"?"fixed":"risk",lot:+v("acLot")||0.01,targetOn:c("acTargetOn"),target:+v("acTarget")||0,lossOn:c("acLossOn"),loss:+v("acLoss")||0,
+    newsOn:c("acNewsOn"),newsBefore:+v("acNewsBefore")||0,newsAfter:+v("acNewsAfter")||0,newsMed:c("acNewsMed"),timeOn:c("acTimeOn"),timeFrom:v("acTimeFrom")||"00:00",timeTo:v("acTimeTo")||"23:59",breaks:br};
+}
+function aiCfgFill(o){
+  o=o||{};const b=o.breaks||[];
+  $("acLotMode").value=o.lotMode==="fixed"?"fixed":"risk";$("acLot").value=o.lot||0.01;
+  $("acTargetOn").checked=!!o.targetOn;$("acTarget").value=o.target||0;$("acLossOn").checked=!!o.lossOn;$("acLoss").value=o.loss||0;
+  $("acNewsOn").checked=!!o.newsOn;$("acNewsBefore").value=o.newsBefore==null?30:o.newsBefore;$("acNewsAfter").value=o.newsAfter==null?30:o.newsAfter;$("acNewsMed").checked=!!o.newsMed;
+  $("acTimeOn").checked=!!o.timeOn;$("acTimeFrom").value=o.timeFrom||"00:00";$("acTimeTo").value=o.timeTo||"23:59";
+  [["acB1a","acB1b"],["acB2a","acB2b"],["acB3a","acB3b"]].forEach(([x,y],i)=>{$(x).value=b[i]?b[i][0]:"";$(y).value=b[i]?b[i][1]:"";});
+  aiCfgSaved=JSON.stringify(aiCfgRead());aiCfgTouched=false;aiCfgSync();
+}
+function aiCfgSync(){
+  $("acLotRow").hidden=$("acLotMode").value!=="fixed";
+  $("aiCfgSave").disabled=!!aiMutating||JSON.stringify(aiCfgRead())===aiCfgSaved;
+}
+AC_IDS.forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev,()=>{aiCfgTouched=true;aiCfgSync();})));
+$("aiCfgSave").addEventListener("click",async()=>{
+  const c=aiContext();if(!c||!aiPortOn())return;
+  const o=aiCfgRead();
+  if(o.lotMode==="fixed"&&!(o.lot>=0.01)){toast("ล็อตต้องไม่ต่ำกว่า 0.01");return;}
+  if(o.targetOn&&!(o.target>0)){toast("ใส่เป้ากำไรรายวันมากกว่า 0 หรือปิดสวิตช์");return;}
+  if(o.lossOn&&!(o.loss>0)){toast("ใส่ขาดทุนสูงสุดต่อวันมากกว่า 0 หรือปิดสวิตช์");return;}
+  aiMutating=true;aiCfgSync();
+  const r=await api("ai_config",{token:c.owner.token,code:c.code,setOpts:o});
+  aiMutating=false;
+  if(!aiCurrent(c))return;
+  if(!r||!r.ok||!r.opts){toast((r&&r.error?r.error+" · ":"")+"บันทึกไม่ได้ (ต้องอัปเดตหลังบ้าน AI เป็น 1.27 ขึ้นไป)");aiCfgSync();return;}
+  aiData=r;aiAt=Date.now();aiCfgFill(r.opts);aiPaint();toast("บันทึกการตั้งค่า AI แล้ว · มีผลในรอบวิเคราะห์ถัดไป");
+});
 function aiClearSecrets(){$("aiKey").value="";$("aiPassword").value="";}
 function aiContext(){
   const L=dashData&&dashData.license;
@@ -5361,6 +5442,7 @@ function aiPaint(){
   const d=aiData,r=d&&d.result,a=r&&r.analysis,acc=r&&r.account,learn=r&&r.learning;
   const label=!API_URL?"โหมดตัวอย่าง · ไม่ส่งข้อมูล":!d?(aiFlight?"กำลังโหลดสถานะ…":"เลือกพอร์ตแล้วเชื่อมต่อ"):!d.ok?(d.busy?"หลังบ้านไม่ว่าง":"หลังบ้าน AI ยังไม่พร้อม"):!d.configured?"ยังไม่ได้เชื่อมต่อ":d.busy?"Agent กำลังวิเคราะห์":d.queued?"รอ Agent รับงาน":!d.agentOnline?"Agent AI ยังไม่ออนไลน์":(r?aiLabels[r.state]||"รอผลวิเคราะห์":"รอผลจาก Agent");
   $("aiConnection").textContent=label;$("aiSetupState").textContent=label;aiLabelNow=label;
+  if(d&&d.ok&&d.configured&&!aiCfgTouched){const k=JSON.stringify(d.opts||{});if(k!==aiPaint.optsKey){aiPaint.optsKey=k;aiCfgFill(d.opts);}else aiCfgSync();}
   const metric=(id,value,suffix="")=>{$(id).textContent=typeof value==="number"&&Number.isFinite(value)?fmt(value)+suffix:"—";};
   const cur=acc&&acc.currency?" "+acc.currency:"";
   metric("aiBalance",acc&&acc.balance,cur);metric("aiEquity",acc&&acc.equity,cur);metric("aiOpen",acc&&acc.open);
@@ -5369,7 +5451,7 @@ function aiPaint(){
   $("aiSummary").textContent=a?a.summary:(d&&d.configured?"รอผลวิเคราะห์จริงจาก Agent":"เชื่อมต่อ AI Trading ในหน้าติดตั้งก่อนเริ่มวิเคราะห์");
   $("aiQuality").textContent=a?a.entryQuality:"—";$("aiLimits").textContent=a?a.limitations:"—";
   $("aiAnalysisAt").textContent=a&&a.bar?"แท่ง M15 "+new Date(a.bar*1000).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"}):"ยังไม่มีผลวิเคราะห์";
-  $("aiAutoState").textContent=d&&d.configured?(d.auto?"เปิดวิเคราะห์อัตโนมัติทุก 30 นาที · ไม่ส่งออเดอร์":"วิเคราะห์ตามคำขอ · ไม่ส่งออเดอร์"):"ยังไม่เชื่อมต่อ";
+  $("aiAutoState").textContent=d&&d.configured?(d.auto?"เปิดวิเคราะห์อัตโนมัติทุก 15 นาที · ไม่ส่งออเดอร์":"วิเคราะห์ตามคำขอ · ไม่ส่งออเดอร์"):"ยังไม่เชื่อมต่อ";
   metric("aiRisk",d&&d.configured?d.risk:null,"%");metric("aiDaily",d&&d.configured?d.daily:null,"%");
   metric("aiLearnN",learn&&learn.signals);metric("aiLearnE",learn&&learn.evaluated);metric("aiLearnC",learn&&learn.correct);
   $("aiFresh").textContent=r&&r.at?"ผลจาก Agent "+new Date(r.at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"}):"ยังไม่มีข้อมูลจากบัญชี MT5";
@@ -5378,7 +5460,7 @@ function aiPaint(){
   $("aiLiveNote").hidden=!trOn;$("aiLockNote").hidden=trOn;
   $("aiCapNote").textContent=trOn?`AI เปิดออเดอร์ได้พร้อมกันสูงสุด ${d.maxPos||1} ออเดอร์ · ความเสี่ยงต่อออเดอร์ไม่เกินเพดานต่อไม้ · ขาดทุนของ AI ในวันนั้นถึงเพดานต่อวันแล้วหยุดเปิดเพิ่ม`:"เพดานนี้เป็นค่าที่เตรียมไว้ AI ยังไม่ได้รับอนุญาตให้เปิดออเดอร์ (เปิดได้ที่หน้าติดตั้ง)";
   $("aiTradeView").hidden=!trOn;$("aiTradeLast").textContent=aiTradeText(tr);$("aiPosList").innerHTML=aiPosHtml(posList);
-  if(trOn&&d.auto)$("aiAutoState").textContent="วิเคราะห์อัตโนมัติทุก 30 นาที · เปิดออเดอร์ตามสัญญาณ BUY / SELL";
+  if(trOn&&d.auto)$("aiAutoState").textContent="วิเคราะห์อัตโนมัติทุก 15 นาที · เปิดออเดอร์ตามสัญญาณ BUY / SELL";
   const showPort=!!(d&&d.ok&&d.configured);
   $("secAIPort").hidden=!showPort;
   if(showPort){
@@ -5510,8 +5592,9 @@ const PAGE_SUB = {
 let curPage = null;
 function pageTitle() {
   if (!curPage) return;
-  $("pgTitle").textContent = PAGES[curPage];
-  $("pgSub").textContent = curPage === "port" && aiPortOn() ? "กราฟ ออเดอร์ที่ AI เปิด และสถานะ AI Trading ของพอร์ตนี้" : PAGE_SUB[curPage];
+  const aiP = aiPortOn();
+  $("pgTitle").textContent = curPage === "cfg" && aiP ? "ตั้งค่า AI" : PAGES[curPage];
+  $("pgSub").textContent = curPage === "port" && aiP ? "กราฟ ออเดอร์ที่ AI เปิด และสถานะ AI Trading ของพอร์ตนี้" : curPage === "cfg" && aiP ? "ล็อต เป้ากำไร กำหนดขาดทุน หลบข่าว และเวลาเทรดของ AI Trading" : PAGE_SUB[curPage];
 }
 function setPage(pg, opts = {}) {
   if (!PAGES[pg]) pg = "port";
@@ -5521,7 +5604,7 @@ function setPage(pg, opts = {}) {
   $("dashView").dataset.pg = pg;
   document.querySelectorAll(".rail a[data-pg]").forEach(a => a.classList.toggle("active", a.dataset.pg === pg && !a.dataset.open));
   pageTitle(); renderEaUpd();
-  if (aiVisible()) aiLoad(pg !== "port");
+  if (aiVisible()) aiLoad(pg !== "port" && pg !== "cfg");
   if (pg === "rank") rankLoad().finally(()=>{if(curPage==="rank")memberRankLoad();});
   if (opts.open) { const t = $(opts.open); if (t) { if (t.tagName === "DETAILS") t.open = true; setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 30); } }
   else if (!opts.keepScroll) window.scrollTo({ top: 0 });
@@ -7352,7 +7435,7 @@ async function renderLive() {
   const aiRt = S.ai && fbTickAt && Date.now() - fbTickAt < 30000;          // Agent 1.21+ ส่งราคาสด
   if (S.ai) { badge.classList.toggle("off", !(aiRt || S.online)); badge.lastElementChild.textContent = aiRt ? "Realtime" : "AI · " + ago(S.time); }
   const note = $("liveNote"); if (!renderLive.note0) renderLive.note0 = note.innerHTML;
-  const noteAi = "กราฟจากบัญชี MT5 ที่ AI เทรด · " + (aiRt ? "ราคาสดจากเครื่องรัน AI ทุก 2–3 วินาที" : "อัปเดตทุกรอบวิเคราะห์ (ประมาณ 30 นาที) · ราคาสดต้องใช้ Agent 1.21 ขึ้นไป") + " · แถบสี = โซน Order Block M15 ที่ AI ใช้หาจังหวะเข้า (เขียว = ฝั่งซื้อ · แดง = ฝั่งขาย) · เส้นขาว = เทรนด์ไลน์ M15 · เส้น = ราคาเปิด / SL / TP ของออเดอร์ที่ AI เปิด";
+  const noteAi = "กราฟจากบัญชี MT5 ที่ AI เทรด · " + (aiRt ? "ราคาสดจากเครื่องรัน AI ทุก 2–3 วินาที" : "อัปเดตทุกรอบวิเคราะห์ (ประมาณ 15 นาที) · ราคาสดต้องใช้ Agent 1.22 ขึ้นไป") + " · แถบสี = โซน Order Block M15 ที่ AI ใช้หาจังหวะเข้า (เขียว = ฝั่งซื้อ · แดง = ฝั่งขาย) · เส้นขาว = เทรนด์ไลน์ M15 · เส้นประ = คำสั่งรอ (Limit) ที่ AI วางไว้ในโซน · เส้น = ราคาเปิด / SL / TP ของออเดอร์ที่ AI เปิด";
   if (S.ai) { if (note.textContent !== noteAi) note.textContent = noteAi; } else if (note.innerHTML !== renderLive.note0) note.innerHTML = renderLive.note0;
   const tfE = L.m15 ? Math.max(15, liveTF) : liveTF;           // Agent รุ่นเก่าส่งแค่แท่ง M15 → ไม่มี M5
   document.querySelectorAll("#secLive .seg button").forEach(x => { const on = String(+x.dataset.ltf === tfE); if (x.getAttribute("aria-pressed") !== on) x.setAttribute("aria-pressed", on); });
