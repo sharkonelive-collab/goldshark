@@ -7925,7 +7925,7 @@ function renderHdrPx() {
 
 /* ============ ราคาสดเรียลไทม์จาก Firebase (EA 2.31+) ============ */
 // EA ส่ง {t,bid,ask,sp,bal,eq,pos} ทุก 2 วิ เข้า /live/<กุญแจของพอร์ต> · หน้าเว็บฟังผ่าน EventSource (ไม่ต้องโหลดไลบรารี)
-let fbES = null, fbESKey = "", fbTickAt = 0, fbLastTick = null, livePingAt = 0, fbRaf = 0;
+let fbES = null, fbESKey = "", fbTickAt = 0, fbLastTick = null, livePingAt = 0, fbRaf = 0, fbOpenedAt = 0;
 function applyTick(d, quiet) {
   const S = dashData && dashData.snapshot; if (!S || !d || !d.bid) return;
   if (S.ai && (!S.live || d.t && Date.now() / 1000 - d.t > 600)) return;      // พอร์ต AI: รอกราฟจากรอบวิเคราะห์ก่อน · ไม่ใช้ราคาที่ค้างเก่า
@@ -7963,16 +7963,30 @@ function fbSync() {
   const L = dashData && dashData.license;
   const aiLv = API_URL && curPage === "port" && !document.hidden && aiPortOn() && /^https:\/\//.test(aiData.fbUrl || "") && /^[0-9a-f]{32,64}$/.test(aiData.liveKey || "") ? aiData : null;   // พอร์ต AI: ราคาสดจาก Agent
   const want = aiLv ? aiLv.liveKey : API_URL && session.mode === "user" && curPage === "port" && !document.hidden && L && session.port === L.code && L.fbUrl && L.fbKey ? L.fbKey : "";
-  if (want === fbESKey) return;
+  // AI stream can remain open without receiving new prices. Reconnect only the
+  // selected AI port after 30s of silence, never increase API / EA polling.
+  const now = Date.now(), aiStalled = !!(aiLv && want && want === fbESKey && now - Math.max(fbOpenedAt, fbTickAt) >= 30000);
+  if (want === fbESKey && !aiStalled) return;
   if (fbES) { fbES.close(); fbES = null; }
-  fbESKey = want; fbTickAt = 0; fbLastTick = null; livePingAt = 0;
+  fbESKey = want; fbTickAt = 0; fbLastTick = null; livePingAt = 0; fbOpenedAt = now;
+  if (aiStalled) renderLive();
   if (!want || !window.EventSource) return;
   const url = (aiLv ? aiLv.fbUrl : L.fbUrl).replace(/\/?$/, "/") + "live/" + want + ".json";
   try { fbES = new EventSource(url); } catch (e) { fbES = null; return; }
   const stream = fbES, owner = session, code = L.code;
   const on = ev => { if (stream !== fbES || owner !== session || session.port !== code || !dashData || !dashData.license || dashData.license.code !== code) return; try { const m = JSON.parse(ev.data); if (m && m.path === "/" && m.data) applyTick(m.data); else if (m && m.data && m.path) { const k = m.path.replace(/^\//, ""); if (fbLastTick) applyTick(Object.assign({}, fbLastTick, { [k]: m.data })); } } catch (e) {} };
-  fbES.addEventListener("put", on); fbES.addEventListener("patch", on);
-  fbES.addEventListener("cancel", () => { if (fbES === stream) { stream.close(); fbES = null; const key=want; setTimeout(()=>{if(!fbES&&fbESKey===key){fbESKey="";fbSync();}},30000); } });   // กฎ Firebase ไม่ให้อ่าน
+  // Replayed Firebase cache is not a new live price. Keep the watchdog running
+  // until a genuinely recent MT5 tick arrives; retain EA handling verbatim.
+  const aiOn = ev => {
+    try {
+      const m = JSON.parse(ev.data);
+      if (!m || !m.data || !m.path || stream !== fbES || owner !== session || session.port !== code || curPage !== "port" || document.hidden || !aiPortOn() || aiData.liveKey !== want || !dashData?.snapshot?.ai) return;
+      const tick = m.path === "/" ? (ev.type === "patch" ? {...fbLastTick,...m.data} : m.data) : fbLastTick ? {...fbLastTick,[m.path.replace(/^\//,"")]:m.data} : null;
+      if (tick && +tick.bid > 0 && +tick.t > 0 && Date.now()/1000 - +tick.t <= 30 && Date.now()/1000 - +tick.t >= -60) applyTick(tick);
+    } catch(e) {}
+  };
+  fbES.addEventListener("put", aiLv ? aiOn : on); fbES.addEventListener("patch", aiLv ? aiOn : on);
+  fbES.addEventListener("cancel", () => { if (fbES === stream) { stream.close(); fbES = null; if(aiLv)return; const key=want; setTimeout(()=>{if(!fbES&&fbESKey===key){fbESKey="";fbSync();}},30000); } });   // กฎ Firebase ไม่ให้อ่าน
   fbES.onerror = () => {};                                                         // EventSource ต่อใหม่เอง
 }
 setInterval(fbSync, 2000);
