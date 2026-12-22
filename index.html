@@ -905,7 +905,7 @@ th{background:#0B1328;color:#9FB0CC}
 @keyframes syncPulse{0%,100%{opacity:.3}50%{opacity:1}}
 .syncing[hidden]{display:none}
 
-#dashView.port-loading > section:not(#secPorts),#dashView.port-loading > details{opacity:.45;transition:opacity .15s;pointer-events:none}
+#dashView.port-loading > section:not(#secPorts),#dashView.port-loading > details{visibility:hidden;pointer-events:none}
 
 .t5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .t6{grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -3333,7 +3333,7 @@ function putText(el, value) {
 }
 
 /* ============ API ============ */
-const READ_DEADLINE_ACTIONS = new Set(["rank_list","rank_members","rank_member_ports"]);
+const READ_DEADLINE_ACTIONS = new Set(["rank_list","rank_members","rank_member_ports","ai_status"]);
 async function api(action, data = {}) {
   if (!API_URL) return demoApi(action, data);
   const ctrl = READ_DEADLINE_ACTIONS.has(action) && typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -3727,6 +3727,7 @@ $("adminForm").addEventListener("submit", async e => {
 
 function logout(msg) {
   aiReset();
+  aiCacheReset();
   rankClear();
   clearInterval(fastTimer);
   clearInterval(timer);
@@ -3836,17 +3837,18 @@ async function prefetchPort(code) {
 /* ---- สลับพอร์ตทันที ---- */
 function switchPort(code) {
   if (!code || code === session.port) return;
-  aiReset();
   $("dNewsMode").hidden=true;
   hostEditing = false; delete $("hostForm").dataset.filled;
   session.port = code; store.set("gs_port", code);
+  aiReset();
   pauseLivePaint(); fbSync();
   if (curPage === "all") setPage("port");
   document.querySelectorAll(".pchip[data-pcode]").forEach(x => x.classList.toggle("active", x.dataset.pcode === code));
   fillCfg(true); lotDirty = false;
   const c = meCacheGet(code);
-  if (c && c.ok) { dashData = Object.assign({}, c, { ports: dashData.ports || c.ports }); renderDash(); }
+  if (c && c.ok && c.license && c.license.code===code) { dashData = Object.assign({}, c, { ports: dashData.ports || c.ports }); $("dashView").classList.remove("port-loading"); renderDash(); }
   else $("dashView").classList.add("port-loading");
+  renderPorts();
   $("syncing").hidden = false;
   window.scrollTo({ top: 0, behavior: "auto" });
   loadMe();
@@ -3994,6 +3996,7 @@ let authFailed = false, connRetry = null;
 async function openMember(token, initial) {
   clearInterval(connRetry);
   session = { mode: "user", token };
+  aiCacheScope();
   const owner = session;
   authFailed = false;
   if (initial && initial.ok) {
@@ -4007,7 +4010,7 @@ async function openMember(token, initial) {
   // แสดงข้อมูลชุดล่าสุดที่จำไว้ทันที (ถ้ามี) ระหว่างรอข้อมูลใหม่
   const cached = meCacheGet();
   if (cached && cached.ok) {
-    dashData = cached; renderPorts(); renderDash();
+    dashData = cached; if(cached.license)session.port=cached.license.code; renderPorts(); renderDash();
     $("whoami").textContent = dashData.user.name;
     show("dashView"); hideSplash();
     $("syncing").hidden = false;
@@ -4077,9 +4080,10 @@ function renderPortSystemKind(L,isAI) {
   el.hidden=!L;
   if(!L)return;
   el.classList.toggle("ai",isAI);
-  putText(el,isAI?"AI Trading":"EA · "+EA_KIND[eaKindOf(L)].name);
+  putText(el,isAI?"AI Trading":aiAwaiting(L.code)&&!dashData.snapshot?"กำลังตรวจสอบระบบ…":"EA · "+EA_KIND[eaKindOf(L)].name);
 }
 function renderDash() {
+  if (dashData&&dashData.license&&dashData.license.code!==session.port) return;
   if (aiVisible()) aiLoad();
   if (curPage === "rank") rankFillTargets();
   $("dashView").classList.toggle("aimode", aiInject());
@@ -4124,8 +4128,9 @@ function renderDash() {
     ["dBal", "dEq", "dFlt", "dOpen", "bPL", "sPL", "bCount", "sCount", "bLots", "sLots", "lDD", "lSpread", "lTrade"].forEach(id => $(id).textContent = "–");
     $("dFlt").className = "num"; $("bPL").className = "num"; $("sPL").className = "num";
     $("dAcct").textContent = L.account ? "บัญชี " + L.account : "";
-    $("dFloat").textContent = "EA ยังไม่เคยส่งข้อมูลขึ้นมา ติดตั้ง EA ตามกล่องด้านบน แล้วใส่โค้ดของคุณในช่อง โค้ดใช้งาน";
-    $("dDot").className = "dot off"; $("dOnline").textContent = "ยังไม่เชื่อมต่อ";
+    const checking=aiAwaiting(L.code), failed=!!aiCache.get(L.code)?.failed;
+    $("dFloat").textContent = failed ? "ตรวจสอบสถานะไม่สำเร็จ · ระบบจะลองใหม่" : checking ? "กำลังตรวจสอบสถานะ EA / AI Trading…" : "EA ยังไม่เคยส่งข้อมูลขึ้นมา ติดตั้ง EA ตามกล่องด้านบน แล้วใส่โค้ดของคุณในช่อง โค้ดใช้งาน";
+    $("dDot").className = "dot off"; $("dOnline").textContent = failed ? "รอตรวจสอบใหม่" : checking ? "กำลังตรวจสอบระบบ…" : "ยังไม่เชื่อมต่อ";
   }
   const names = { startLot: "ล็อตเริ่ม", gridDist: "ระยะแก้ไม้", lotMult: "ตัวคูณ", maxOrders: "ไม้สูงสุด", basketTP: "TP ตะกร้า" };
   $("setStrip").innerHTML = Object.keys(names).map(k => `<span>${names[k]}<b>${k === "gridDist" ? Number(C[k]).toFixed(1) : esc(C[k])}</b></span>`).join("");
@@ -4139,7 +4144,7 @@ function renderDash() {
   $("purgeNote").hidden = !pLeft;
   if (pLeft) $("purgeNote").innerHTML = `⚠ เชื่อม EA กับบัญชี MT5 ภายใน <b>${purgeLeftText(pLeft)}</b> ถ้ายังไม่เชื่อม โค้ดนี้จะถูกลบอัตโนมัติ`;
   if (!setupTouched) $("setupBox").open = !S;
-  $("portSetupNote").hidden = !!S;
+  $("portSetupNote").hidden = !!S || aiAwaiting(L.code);
   if (curPage === "port") drawChart();
 }
 
@@ -5368,7 +5373,7 @@ $('memberPortDlg').addEventListener('close',()=>{memberPortSeq++;memberPortData=
 let aiCtx=null,aiSeq=0,aiData=null,aiAt=0,aiFlight=false,aiMutating=false,aiFormTouched=false;
 const aiVisible=()=>curPage==="ai"||curPage==="setup"||curPage==="port"||curPage==="cfg";
 function aiReset(){
-  aiSeq++;aiCtx=null;aiData=null;aiAt=0;aiFlight=false;aiMutating=false;aiFormTouched=false;
+  aiSeq++;aiCtx=null;aiData=null;aiAt=0;aiFlight=false;aiMutating=false;aiFormTouched=false;aiSnap=null;
   $("aiSetupForm").reset();aiSymSync();aiTradeSync();aiPaint();
 }
 function aiTradeSync(){   // สลับคำอธิบาย/ช่องตามว่าเปิดให้ AI เทรดหรือไม่
@@ -5395,7 +5400,90 @@ function aiTradeText(t){
 $("aiPortOpen").addEventListener("click",()=>setPage("ai"));
 /* ===== พอร์ตที่ใช้ AI Trading: ป้อนข้อมูลจาก Agent เข้าโครงเดิมของหน้า EA Ports (สถานะ / กราฟ / Positions) ===== */
 let aiLabelNow="",aiDashSig="",aiMark={},aiSnap=null;
-try{aiMark=JSON.parse(store.get("gs_ai_ports")||"{}")||{};}catch(e){aiMark={};}
+// API status cache belongs only to this authenticated session. Never persist account details or AI results.
+let aiCacheOwner=null,aiCache=new Map(),aiReads=new Map(),aiScan=null,aiScanTimer=null;
+try{store.del("gs_ai_last");store.del("gs_ai_ports");}catch(e){}
+function aiCacheReset(){
+  aiCacheOwner=null;aiCache=new Map();aiReads=new Map();aiMark={};
+  clearTimeout(aiScanTimer);aiScanTimer=null;aiScan=null;
+}
+function aiCacheScope(){
+  if(aiCacheOwner!==session){aiCacheReset();aiCacheOwner=session;}
+}
+function aiRemember(c,d){
+  if(!c||c.owner!==session||!d||!d.ok)return;
+  aiCacheScope();
+  aiCache.set(c.code,{data:d,at:Date.now(),failed:false});
+  if(d.configured)aiMark[c.code]=aiWorking(d)?2:1;else delete aiMark[c.code];
+}
+function aiAwaiting(code){
+  if(!API_URL)return false;
+  const e=aiCache.get(code);
+  return !e||!e.data||!!e.failed;
+}
+function aiFresh(e){return !!(e&&Date.now()-e.at<(e.failed?60000:e.data&&e.data.configured?60000:300000));}
+async function aiStatusRead(c,force=false){
+  aiCacheScope();
+  if(c.owner!==session)return {ok:false};
+  const e=aiCache.get(c.code);
+  if(!force&&aiFresh(e)&&e.data)return e.data;
+  if(aiReads.has(c.code))return aiReads.get(c.code);
+  const cache=aiCache,reads=aiReads;
+  const run=(async()=>{
+    const d=await api("ai_status",{token:c.owner.token,code:c.code});
+    if(c.owner!==session||cache!==aiCache)return {ok:false};
+    // Mutation or a newer verified status supersedes a request already in flight.
+    if(cache.get(c.code)!==e)return cache.get(c.code)?.data||d;
+    if(d&&d.ok)aiRemember(c,d);
+    else cache.set(c.code,{data:e?.data||null,at:Date.now(),failed:true});
+    return d;
+  })();
+  reads.set(c.code,run);
+  try{return await run;}finally{if(reads.get(c.code)===run)reads.delete(c.code);}
+}
+function scheduleAiOverview(){
+  if(!API_URL||session.mode!=="user"||curPage!=="all"||document.hidden||!dashData)return;
+  aiCacheScope();
+  if(aiScan||aiScanTimer)return;
+  const owner=session;
+  aiScanTimer=setTimeout(()=>{
+    aiScanTimer=null;
+    if(owner!==session||curPage!=="all"||document.hidden)return;
+    const scan=(async()=>{
+      // One read at a time, prioritize previously identified AI and unconnected EA ports.
+      const ports=(dashData.ports||[]).slice().sort((a,b)=>(!!aiMark[b.code]-!!aiMark[a.code])+(!!a.account-!!b.account));
+      for(const p of ports){
+        if(owner!==session||curPage!=="all"||document.hidden)break;
+        if(aiFresh(aiCache.get(p.code)))continue;
+        await aiStatusRead({owner,code:p.code});
+        if(owner!==session||curPage!=="all")break;
+        renderPorts();
+        await new Promise(resolve=>setTimeout(resolve,500));
+      }
+    })();
+    aiScan=scan;scan.finally(()=>{if(aiScan===scan)aiScan=null;});
+  },100);
+}
+function aiProfitSummary(stats,now=Date.now()){
+  if(!stats||typeof stats.daily!=="string"&&typeof stats.hourly!=="string")return null;
+  const days=new Map(),hours=new Map();
+  const parse=(raw,m,add)=>String(raw||"").split("|").forEach(x=>{
+    const [k,v]=x.split("_");if(k&&v!==undefined&&v!==""&&Number.isFinite(+k)&&Number.isFinite(+v))m.set(+k,(add?m.get(+k)||0:0)+ +v);
+  });
+  parse(stats.daily,days,false);parse(stats.hourly,hours,true);
+  const day=thDay(now),nowH=Math.floor(now/3600000),firstH=nowH-167,fresh=new Map();
+  hours.forEach((v,h)=>{if(h>=firstH&&h<=nowH){const k=Math.floor((h+7)/24);fresh.set(k,(fresh.get(k)||0)+v);}});
+  if(typeof stats.hourly==="string")for(let k=Math.ceil((firstH+7)/24);k<=day;k++){if(fresh.has(k))days.set(k,fresh.get(k));else if(hours.size)days.delete(k);}
+  return {today:days.get(day)||0,week:sumRange(days,day-6,day)};
+}
+function overviewPort(p){
+  const entry=aiCache.get(p.code), d=entry&&entry.data;
+  if(!d||!d.ok||!d.configured)return {...p,_checking:aiAwaiting(p.code),_checkFailed:!!entry?.failed};
+  const r=d.result||{},a=r.account||{},num=x=>typeof x==="number"&&Number.isFinite(x)?x:null;
+  const active=Date.now()-entry.at<180000&&!entry.failed&&aiWorking(d);
+  return {...p,_ai:true,_stale:!active,account:d.login||"",currency:a.currency||p.currency,version:"",eaOff:!d.auto,
+    balance:num(a.balance),equity:num(a.balance)===null?null:num(a.equity),online:active,profit:aiProfitSummary(r.stats)};
+}
 function aiPortOn(){const d=aiData,L=dashData&&dashData.license;return !!(d&&d.ok&&d.configured&&aiCtx&&L&&aiCtx.code===L.code&&session&&session.port===L.code);}
 function aiWorking(d){const r=d&&d.result;return !!(d&&d.ok&&d.configured&&d.auto&&d.agentOnline&&(!r||r.state==="ok"));}
 function aiInject(){
@@ -5525,7 +5613,7 @@ $("aiCfgSave").addEventListener("click",async()=>{
   if(!r||!r.ok||!r.opts){toast((r&&r.error?r.error:"บันทึกไม่ได้ (ต้องอัปเดตหลังบ้าน AI เป็น 1.27 ขึ้นไป)"));aiCfgSync();return;}
   if(r.opts.riskOn===undefined&&!o.riskOn)toast("ค่าอื่นบันทึกแล้ว แต่สวิตช์ปิดความเสี่ยงยังไม่ทำงาน (ต้องอัปเดตหลังบ้าน AI เป็น 1.31 และ Agent 1.30.0)");
   else if(Math.abs((+r.risk||0)-o.risk)>0.001||(+r.maxPos||0)!==o.maxPos)toast("ค่าอื่นบันทึกแล้ว แต่ความเสี่ยงยังไม่เปลี่ยน (ต้องอัปเดตหลังบ้าน AI เป็น 1.29)");
-  aiData=r;aiAt=Date.now();aiCfgFill(r.opts,r);aiPaint();toast("บันทึกการตั้งค่า AI แล้ว · มีผลในรอบวิเคราะห์ถัดไป");
+  aiRemember(aiCtx,r);aiData=r;aiAt=Date.now();aiCfgFill(r.opts,r);aiPaint();toast("บันทึกการตั้งค่า AI แล้ว · มีผลในรอบวิเคราะห์ถัดไป");
 });
 function aiClearSecrets(){$("aiKey").value="";$("aiPassword").value="";}
 function aiContext(){
@@ -5571,9 +5659,10 @@ function aiPaint(){
   // หน้า EA Ports ของพอร์ตนี้: สลับเป็นโหมด AI (จุดเขียว · ปุ่ม "AI ทำงาน" · กราฟเดิม) เมื่อสถานะเปลี่ยน
   if(aiCtx&&d&&d.ok){
     const mk=d.configured?(aiWorking(d)?2:1):0;
-    if((aiMark[aiCtx.code]||0)!==mk){if(mk)aiMark[aiCtx.code]=mk;else delete aiMark[aiCtx.code];store.set("gs_ai_ports",JSON.stringify(aiMark));try{if(dashData&&dashData.ports)renderPorts();}catch(e){}}
+    if(mk)aiMark[aiCtx.code]=mk;else delete aiMark[aiCtx.code];
+    if(dashData&&dashData.ports&&aiPaint.portEntry!==aiCache.get(aiCtx.code)){aiPaint.portEntry=aiCache.get(aiCtx.code);renderPorts();}
   }
-  const dsig=aiPortOn()?[d.auto,d.trade,d.agentOnline,d.busy,d.queued,label,r&&r.at,r&&r.state,JSON.stringify(d.opts||{}),aiGateNow()].join("|"):"off";
+  const dsig=aiPortOn()?[aiCtx.code,d.auto,d.trade,d.agentOnline,d.busy,d.queued,label,r&&r.at,r&&r.state,JSON.stringify(d.opts||{}),aiGateNow(),aiAwaiting(aiCtx.code)].join("|"):"off|"+(aiCtx?.code||"")+"|"+(aiCtx?aiAwaiting(aiCtx.code):true);
   if(dsig!==aiDashSig){aiDashSig=dsig;try{if(dashData&&dashData.license&&document.body.dataset.view==="dashView")renderDash();}catch(e){}}
   const aiOn=!!(d&&d.ok&&d.configured);   // พอร์ตนี้เชื่อม AI Trading อยู่ → ปุ่ม AI Trading ในกล่องเลือก EA มีแสงรอบปุ่ม
   $("aiSetupOpen").classList.toggle("on",aiOn);$("aiSetupOpen").setAttribute("aria-pressed",String(aiOn));
@@ -5591,23 +5680,26 @@ async function aiLoad(force=false){
   if(!c){if(aiCtx)aiReset();return;}
   if(!aiCtx||aiCtx.owner!==c.owner||aiCtx.code!==c.code){aiReset();aiCtx=c;}
   // หน้า EA Ports: พอร์ตที่ไม่ได้เชื่อม AI เช็กห่าง ๆ (5 นาที) ไม่ให้กวนหลังบ้าน
-  const aiGap=curPage==="port"&&!(aiData&&aiData.configured)?300000:60000;
+  const aiGap=aiCache.get(c.code)?.failed?60000:curPage==="port"&&!(aiData&&aiData.configured)?300000:60000;
   if(aiMutating||aiFlight||(!force&&Date.now()-aiAt<aiGap))return;
   if(!API_URL){aiPaint();return;}
-  if(!aiData&&aiMark[c.code]){try{const k=JSON.parse(store.get("gs_ai_last")||"null");if(k&&k.code===c.code&&k.data&&k.data.ok&&k.data.configured)aiData=k.data;}catch(e){}}
-  const seq=++aiSeq;aiFlight=true;aiPaint();
-  const r=await api("ai_status",{token:c.owner.token,code:c.code});
+  aiCacheScope();
+  const cached=aiCache.get(c.code);
+  const seq=++aiSeq;aiFlight=true;
+  if(!aiData&&cached?.data?.ok){aiData=cached.data;aiAt=cached.at;}
+  aiPaint();
+  const r=await aiStatusRead(c,force);
   if(seq!==aiSeq)return;
   aiFlight=false;
   if(!aiCurrent(c))return;
-  aiData=r;aiAt=Date.now();
-  try{if(r&&r.ok&&r.configured)store.set("gs_ai_last",JSON.stringify({code:c.code,data:r}));else if(r&&r.ok)store.del("gs_ai_last");}catch(e){}
+  aiData=r&&r.ok?r:(aiCache.get(c.code)?.data||r);aiAt=Date.now();
   if(r.ok&&!aiFormTouched){
     $("aiLogin").value=r.login||"";$("aiServer").value=r.server||"";$("aiSymbol").value=r.symbol||"";aiSymSync();
     $("aiRiskIn").value=r.risk||"";$("aiDailyIn").value=r.daily||"";$("aiAutoIn").checked=!!r.auto;
     $("aiTradeIn").checked=!!r.trade;$("aiMaxPosIn").value=String(r.maxPos||3);$("aiTradeConsent").checked=false;aiTradeSync();
   }
   aiPaint();
+  if(dashData&&dashData.ports)renderPorts();
 }
 async function aiSeal(code,pem,values){
   const der=Uint8Array.from(atob(pem.replace(/-----[^-]+-----/g,"").replace(/\s+/g,"")),c=>c.charCodeAt(0));
@@ -5643,7 +5735,7 @@ $("aiSetupForm").addEventListener("submit",async e=>{
   aiMutating=true;aiPaint();
   const r=await api("ai_config",payload);
   if(seq!==aiSeq||!aiCurrent(c))return;
-  aiMutating=false;if(r.ok){aiData=r;aiAt=Date.now();aiFormTouched=false;}
+  aiMutating=false;if(r.ok){aiRemember(aiCtx,r);aiData=r;aiAt=Date.now();aiFormTouched=false;}
   $("aiSetupMessage").textContent=r.ok?"บันทึกข้อมูลเข้ารหัสแล้ว รอ Agent ยืนยัน MT5 และ OpenAI":"เชื่อมต่อไม่ได้: "+(r.error||"โปรดลองใหม่");
   aiPaint();
 });
@@ -5653,7 +5745,7 @@ async function aiAction(action,extra){
   const r=await api(action,{token:c.owner.token,code:c.code,...extra});
   if(seq!==aiSeq||!aiCurrent(c))return;
   aiMutating=false;
-  if(r.ok){aiData=r;aiAt=Date.now();if(extra&&extra.disable){$("aiSetupForm").reset();aiSymSync();aiTradeSync();aiFormTouched=false;}}
+  if(r.ok){aiRemember(aiCtx,r);aiData=r;aiAt=Date.now();if(extra&&extra.disable){$("aiSetupForm").reset();aiSymSync();aiTradeSync();aiFormTouched=false;}}
   toast(r.ok?(extra&&extra.disable?"ยกเลิกการเชื่อมต่อแล้ว":"ส่งคำขอวิเคราะห์แล้ว"):(r.error||"เกิดข้อผิดพลาด"));
   aiPaint();
 }
@@ -5702,6 +5794,7 @@ function setPage(pg, opts = {}) {
   document.querySelectorAll(".rail a[data-pg]").forEach(a => a.classList.toggle("active", a.dataset.pg === pg && !a.dataset.open));
   pageTitle(); renderEaUpd();
   if (aiVisible()) aiLoad(pg !== "port" && pg !== "cfg");
+  if(pg==="all"&&dashData)renderPorts();
   if (pg === "rank") rankLoad().finally(()=>{if(curPage==="rank")memberRankLoad();});
   if (opts.open) { const t = $(opts.open); if (t) { if (t.tagName === "DETAILS") t.open = true; setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 30); } }
   else if (!opts.keepScroll) window.scrollTo({ top: 0 });
@@ -5981,7 +6074,8 @@ function coverInfo() {
   return { paid, max, used, free: paid ? Math.max(0, max - ports.length) : 0, isPaid };
 }
 function renderPorts() {
-  const ports = dashData.ports || [], cur = dashData.license && dashData.license.code, ci = coverInfo();
+  aiCacheScope();
+  const ports = (dashData.ports || []).map(overviewPort), cur = session.port || (dashData.license && dashData.license.code), ci = coverInfo();
   // รวมทุกพอร์ต (แปลงพอร์ตเซ็นต์ USC → USD ÷ 100)
   const centOf = p => isCent(p.currency) || (!p.currency && p.port === "cent");
   const toUsd = (v, p) => v == null ? 0 : (centOf(p) ? v / 100 : v);
@@ -6001,11 +6095,11 @@ function renderPorts() {
   $("portsTotal").hidden = true;
   $("portsSum").textContent = ports.length ? `${ports.length} พอร์ต · ออนไลน์ ${on}${ci.paid ? ` · แพ็กเกจครอบคลุม ${Math.min(ports.length, ci.max)}/${ci.max}` : ""}` : "";
   paintDisplay($("allKpis"), !live ? "" : `
-    <div class="kpi"><span>Balance รวม</span><b class="num">${usd(bal)}</b><small>${hasCent ? "USD · พอร์ตเซ็นต์ ÷ 100" : "USD"}</small></div>
+    <div class="kpi"><span>Balance รวม</span><b class="num">${usd(bal)}</b><small>${hasCent ? "USD · พอร์ตเซ็นต์ ÷ 100" : "USD"}${ports.some(p=>p._checking||p._ai&&p.equity==null) ? " · กำลังตรวจสอบบางพอร์ต" : ""}</small></div>
     <div class="kpi"><span>Equity รวม</span><b class="num gold-num">${usd(eq)}</b><small>${bal > 0 ? (eq / bal * 100).toFixed(2) + "% ของ Balance" : "&nbsp;"}</small></div>
     <div class="kpi"><span>ลอยรวม</span><b class="num ${cls(flt)}">${sgnUsd(flt)}</b><small>ออนไลน์ ${on}/${ports.length} พอร์ต</small></div>
     <div class="kpi hl ${today < 0 ? "bad" : ""}"><span>กำไรวันนี้รวม</span><b class="num ${cls(today)}">${sgnUsd(today)}</b><small class="${cls(today)}">${tpct != null && isFinite(tpct) ? (today >= 0 ? "▲ +" : "▼ ") + tpct.toFixed(2) + "%" : "&nbsp;"}</small></div>
-    <div class="kpi"><span>กำไร 7 วันรวม</span><b class="num ${cls(week)}">${sgnUsd(week)}</b><small>ปิดแล้ว · เวลาไทย</small></div>`);
+    <div class="kpi"><span>กำไร 7 วันรวม</span><b class="num ${cls(week)}">${sgnUsd(week)}</b><small>ปิดแล้ว · เวลาไทย${ports.some(p=>p._ai&&!p.profit||p._checking)?" · ข้อมูลบางพอร์ตยังไม่ครบ":""}</small></div>`);
   const row = (p, idx) => {
     const dl = daysLeft(p.expires), none = p.plan === "none";
     const left = p.status !== "active" ? "ถูกระงับ" : none ? "ยังไม่มีแพ็กเกจ" : p.plan === "life" ? "ถาวร" : dl > 0 ? `เหลือ ${dl} วัน` : "หมดอายุ";
@@ -6016,13 +6110,13 @@ function renderPorts() {
     const mv = portArr ? `<span class="pr-move"><span data-move="-1" data-i="${idx}" class="${idx === 0 ? "dis" : ""}" title="เลื่อนขึ้น">▲</span><span data-move="1" data-i="${idx}" class="${idx === ports.length - 1 ? "dis" : ""}" title="เลื่อนลง">▼</span></span>` : "";
     const nodata = p.equity == null;
     return `<div class="prow ${p.code === cur ? "cur" : ""} ${portArr ? "arr" : ""}" ${portArr ? "" : `data-pcode="${esc(p.code)}" role="button" tabindex="0"`}>
-      <span class="pr-name">${mv}<span class="dot ${p.online ? "on" : ""}" title="${p.online ? "EA ออนไลน์" : "EA ออฟไลน์"}"></span>
-        <span class="pr-t"><b>${esc(p.label)}</b>${ptype ? `<span class="pill ptype ${ptype}">${ptype === "cent" ? "CENT" : "USD"}</span>` : ""}${eaOld(p.version, eaKindOf(p)) ? `<span class="pill upd" title="${EA_KIND[eaKindOf(p)].name} เวอร์ชัน ${esc(p.version)} · ล่าสุด ${eaLatest(eaKindOf(p))}">อัปเดต EA</span>` : ""}
+      <span class="pr-name">${mv}<span class="dot ${p.online ? "on" : ""}" title="${p._ai ? (p.online ? "AI ออนไลน์" : "AI · ข้อมูลล่าสุด") : p._checking ? "กำลังตรวจสอบ" : (p.online ? "EA ออนไลน์" : "EA ออฟไลน์")}"></span>
+        <span class="pr-t"><b>${esc(p.label)}</b>${p._ai ? '<span class="ai-x">AI</span>' : ''}${ptype ? `<span class="pill ptype ${ptype}">${ptype === "cent" ? "CENT" : "USD"}</span>` : ""}${eaOld(p.version, eaKindOf(p)) ? `<span class="pill upd" title="${EA_KIND[eaKindOf(p)].name} เวอร์ชัน ${esc(p.version)} · ล่าสุด ${eaLatest(eaKindOf(p))}">อัปเดต EA</span>` : ""}
           <small class="pr-meta">${(() => { const pl = PLAN_LABEL[p.plan] || p.plan, lc = p.status !== "active" || left === "หมดอายุ" ? "bad" : none ? "warn" : (dl > 0 && dl <= 7) ? "warn" : "ok";
             return (pl && pl !== left ? `<span class="pm-plan">${esc(pl)}</span>` : "") + `<span class="mpill ${lc}">${esc(left)}</span>`
               + (p.coveredBy ? '<span class="mpill">แพ็กเกจร่วม</span>' : "") + (none && ci.paid ? '<span class="mpill bad">ต้องชำระเพิ่ม</span>' : "")
-              + (p.account ? `<span class="mpill acc">#${esc(p.account)}</span>` : "") + (p.eaOff ? '<span class="mpill bad">EA ปิด</span>' : ""); })()}</small></span></span>
-      ${nodata ? `<span class="pr-empty">${p.account ? "รอข้อมูลจาก EA" : "ยังไม่เชื่อม EA · ติดตั้ง EA แล้วใส่โค้ดของพอร์ตนี้"}</span>` : `
+              + (p.account ? `<span class="mpill acc">#${esc(p.account)}</span>` : "") + (p.eaOff ? '<span class="mpill bad">'+(p._ai?"AI หยุด":"EA ปิด")+'</span>' : "")+(p._stale?'<span class="mpill">ข้อมูลล่าสุด</span>':""); })()}</small></span></span>
+      ${nodata ? `<span class="pr-empty">${p._ai ? "รอข้อมูลบัญชี AI" : p._checkFailed ? "ตรวจสอบสถานะไม่สำเร็จ · จะลองใหม่" : p._checking ? "กำลังตรวจสอบ EA / AI…" : p.account ? "รอข้อมูลจาก EA" : "ยังไม่เชื่อม EA · ติดตั้ง EA แล้วใส่โค้ดของพอร์ตนี้"}</span>` : `
       <span class="pr-c"><i>Balance</i><b class="num">${fmt(p.balance)}</b><small>${esc(unit)}</small></span>
       <span class="pr-c"><i>Equity</i><b class="num">${fmt(p.equity)}</b><small>${esc(unit)}</small></span>
       <span class="pr-c"><i>ลอย</i><b class="num ${cls(fl || 0)}">${fl != null ? signed(fl) : "–"}</b><small>&nbsp;</small></span>
@@ -6035,9 +6129,9 @@ function renderPorts() {
   const add = ports.length < (dashData.maxPorts || 10) && !portArr ? `<button class="prow add ${ci.paid && !ci.free ? "over" : ""}" id="addPortBtn"><b>+ เปิดพอร์ตใหม่</b><small>${ci.paid ? (ci.free ? `ใช้แพ็กเกจเดิมได้อีก ${ci.free} พอร์ต (สูงสุด ${ci.max})` : `ครบ ${ci.max} พอร์ตแล้ว พอร์ตต่อไปต้องชำระเพิ่ม`) : `1 แพ็กเกจ ใช้ได้ ${ci.max} พอร์ต`}</small></button>` : "";
   paintDisplay($("portList"), head + ports.map(row).join("") + total + add);
   // แถบสลับพอร์ต (หน้าพอร์ต / กำไร / ตั้งค่า / แพ็กเกจ)
-  paintDisplay($("portTabs"), ports.map(p => `<button class="ptab ${p.code === cur ? "on" : ""}" data-pcode="${esc(p.code)}"><span class="dot ${p.online || aiMark[p.code] === 2 ? "on" : ""}"></span><b>${esc(p.label)}</b><small>${p.account ? esc(p.account) : (p.port === "usd" ? "USD" : p.port === "cent" ? "Cent" : "")}</small>${aiMark[p.code] ? '<span class="ai-x" title="AI Trading">AI</span>' : `<span class="ea-kind-x" title="${esc(EA_KIND[eaKindOf(p)].name)}">EA</span>` + (eaOld(p.version, eaKindOf(p)) ? '<i class="upd-dot" title="ต้องอัปเดต EA"></i>' : "") + (p.eaOff ? '<span class="ea-x">EA ปิด</span>' : "")}</button>`).join("")
+  paintDisplay($("portTabs"), ports.map(p => `<button class="ptab ${p.code === cur ? "on" : ""}" data-pcode="${esc(p.code)}"><span class="dot ${p.online ? "on" : ""}"></span><b>${esc(p.label)}</b><small>${p.account ? esc(p.account) : (p.port === "usd" ? "USD" : p.port === "cent" ? "Cent" : "")}</small>${p._ai ? '<span class="ai-x" title="AI Trading">AI</span>' : p._checking&&!p.account ? '<span class="ea-kind-x">…</span>' : `<span class="ea-kind-x" title="${esc(EA_KIND[eaKindOf(p)].name)}">EA</span>` + (eaOld(p.version, eaKindOf(p)) ? '<i class="upd-dot" title="ต้องอัปเดต EA"></i>' : "") + (p.eaOff ? '<span class="ea-x">EA ปิด</span>' : "")}</button>`).join("")
     + (ports.length < (dashData.maxPorts || 10) ? `<button class="ptab add" data-addport="1">+ เพิ่มพอร์ต</button>` : ""));
-  initPage(); pageTitle();
+  initPage(); pageTitle(); scheduleAiOverview();
 }
 $("portList").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset && e.target.dataset.pcode) { e.preventDefault(); e.target.click(); } });
 $("portTabs").addEventListener("click", e => {
@@ -6078,6 +6172,7 @@ function renderEaSwitch() {
   renderEaPick();
   const sw = $("eaOn").closest("label"), note = $("eaOffNote");
   if (!renderEaSwitch.t0) renderEaSwitch.t0 = [sw.title, note.textContent];
+  if(aiAwaiting(session.port)){ $("eaOn").disabled=true; $("eaOnText").textContent="กำลังตรวจสอบระบบ…"; return; }
   if (aiPortOn()) {
     const on = !!aiData.auto;
     $("eaOn").checked = on; $("eaOn").disabled = !!aiMutating;
@@ -6093,7 +6188,7 @@ function renderEaSwitch() {
   $("eaOffNote").hidden = !off;
 }
 $("eaOn").addEventListener("change", async () => {
-  const L = dashData.license; if (!L) return;
+  const L = dashData.license; if (!L || L.code!==session.port || aiAwaiting(L.code)) {renderEaSwitch();return;}
   const on = $("eaOn").checked;
   if (aiPortOn()) {                                            // พอร์ต AI: สวิตช์นี้เปิด/หยุดการทำงานอัตโนมัติของ AI
     const c = aiContext();
@@ -6103,7 +6198,7 @@ $("eaOn").addEventListener("change", async () => {
     aiMutating = false;
     if (!aiCurrent(c)) return;
     if (!r || !r.ok || r.auto !== on) { toast((r && r.error ? r.error + " · " : "") + "เปลี่ยนสถานะ AI ไม่ได้ (ต้องอัปเดตหลังบ้าน AI เป็นเวอร์ชันล่าสุด)"); aiPaint(); renderEaSwitch(); return; }
-    aiData = r; aiAt = Date.now(); aiPaint(); renderEaSwitch();
+    aiRemember(c,r); aiData = r; aiAt = Date.now(); aiPaint(); renderEaSwitch();
     toast(on ? "เปิด AI แล้ว · เริ่มวิเคราะห์รอบถัดไปอัตโนมัติ" : "หยุด AI แล้ว");
     return;
   }
@@ -7525,7 +7620,7 @@ async function renderLive() {
     empty.hidden = false;
     empty.innerHTML = S ? "ต้องใช้ EA เวอร์ชัน 2.30 ขึ้นไป ถึงจะเห็นกราฟไม้แบบสด<br><small>ดาวน์โหลด EA ล่าสุดได้ที่หน้าสมาชิก</small>" : "ยังไม่มีข้อมูลจาก EA";
     badge.classList.add("off"); badge.lastElementChild.textContent = "ออฟไลน์";
-    pauseLivePaint(); $("liveSum").innerHTML = ""; return;
+    pauseLivePaint(); paintDisplay($("liveSum"),""); return;
   }
   const fresh = S.online && Date.now() - S.time < 90000;
   badge.classList.toggle("off", !fresh); badge.lastElementChild.textContent = fbTickAt && Date.now() - fbTickAt < 10000 ? "Realtime" : fresh ? `สด · ${ago(S.time)}` : "ออฟไลน์";
@@ -7616,7 +7711,7 @@ async function renderLive() {
   liveLineTitles = specs.map(o => o.title);
   const oth = pos.filter(o => (o.k || "m") !== "m");
   if (oth.length) { const pl = oth.reduce((a, o) => a + o.pl, 0); sums.push(`<div class="ls"><div class="h"><span>Hedge / ตะกร้ากู้ · ${oth.length} ไม้</span><span class="${cls(pl)}">${signed(pl)}</span></div><div><span>ล็อตรวม</span><b>${fmt(oth.reduce((a, o) => a + o.v, 0))}</b></div></div>`); }
-  $("liveSum").innerHTML = sums.join("") || `<div class="ls">${S.ai ? "AI ยังไม่มีออเดอร์ที่เปิดอยู่ · ราคาล่าสุด" : "ไม่มี Order ที่เปิดอยู่ · ราคาปัจจุบัน"} <b>${(+L.bid).toFixed(dg)}</b></div>`;
+  paintDisplay($("liveSum"), sums.join("") || `<div class="ls">${S.ai ? "AI ยังไม่มีออเดอร์ที่เปิดอยู่ · ราคาล่าสุด" : "ไม่มี Order ที่เปิดอยู่ · ราคาปัจจุบัน"} <b>${(+L.bid).toFixed(dg)}</b></div>`);
 }
 
 // โหมดดูสด: อยู่หน้าพอร์ตและพอร์ตนี้มีกราฟ (EA 2.30+) → ขอข้อมูลใหม่ทุก 10 วิ (EA จะส่งถี่ขึ้นเองตอนมีคนดู)
@@ -7819,7 +7914,7 @@ function renderHdrPx() {
   const Lc = dashData.license || {}, Sn = dashData.snapshot || {};
   $("hdrSym").textContent = Sn.symbol || L.symbol || "XAUUSD";
   const acct = Sn.account || Lc.account || "", brk = Sn.broker || "";
-  $("hdrAcct").innerHTML = [brk ? `<i>${esc(brk)}</i>` : "", acct ? `#${esc(acct)}` : "", Sn.server ? esc(Sn.server) : ""].filter(Boolean).join(" · ");
+  paintDisplay($("hdrAcct"),[brk ? `<i>${esc(brk)}</i>` : "", acct ? `#${esc(acct)}` : "", Sn.server ? esc(Sn.server) : ""].filter(Boolean).join(" · "));
   const S = dashData.snapshot; $("hdrPxS").textContent = S && S.spread != null ? "Spread " + S.spread : "";
   // เทียบราคาเปิดวันนี้ (เที่ยงคืนเวลาไทย) จากแท่ง M5
   const mid = (thDay(Date.now()) * 86400000 - TH_OFF) / 1000, first = (L.bars || []).find(b => b[0] >= mid);
@@ -7877,7 +7972,7 @@ function fbSync() {
   const stream = fbES, owner = session, code = L.code;
   const on = ev => { if (stream !== fbES || owner !== session || session.port !== code || !dashData || !dashData.license || dashData.license.code !== code) return; try { const m = JSON.parse(ev.data); if (m && m.path === "/" && m.data) applyTick(m.data); else if (m && m.data && m.path) { const k = m.path.replace(/^\//, ""); if (fbLastTick) applyTick(Object.assign({}, fbLastTick, { [k]: m.data })); } } catch (e) {} };
   fbES.addEventListener("put", on); fbES.addEventListener("patch", on);
-  fbES.addEventListener("cancel", () => { if (fbES === stream) { stream.close(); fbES = null; } });   // กฎ Firebase ไม่ให้อ่าน
+  fbES.addEventListener("cancel", () => { if (fbES === stream) { stream.close(); fbES = null; const key=want; setTimeout(()=>{if(!fbES&&fbESKey===key){fbESKey="";fbSync();}},30000); } });   // กฎ Firebase ไม่ให้อ่าน
   fbES.onerror = () => {};                                                         // EventSource ต่อใหม่เอง
 }
 setInterval(fbSync, 2000);
@@ -7973,7 +8068,7 @@ function renderPerp() {
   const pos = (L.pos || []).slice().sort((a, b) => (b.s - a.s) || (b.s > 0 ? b.p - a.p : a.p - b.p)), pend = L.pend || [];
   $("ppNPos").textContent = pos.length; $("ppNOrd").textContent = pend.length;
   const tot = pos.reduce((a, o) => a + +o.pl, 0), lots = pos.reduce((a, o) => a + +o.v, 0);
-  $("ppTot").innerHTML = pos.length ? `uPnL <b class="${cls(tot)}">${signed(tot)}</b> · ${fmt(lots)} lot` : "";
+  paintDisplay($("ppTot"),pos.length ? `uPnL <b class="${cls(tot)}">${signed(tot)}</b> · ${fmt(lots)} lot` : "");
   const KN = { m: "", b: "Balloon", h: "Hedge", r: "Recovery", x: "X", u: "กดมือ" };
   if (ppTab === "pos") {
     paintDisplay($("ppTable"), !pos.length ? `<div class="pp-empty">ไม่มีตำแหน่งที่เปิดอยู่</div>` : `<table><thead><tr><th>Symbol</th><th>Size</th><th>Entry</th><th class="hide-m">${S.ai ? "SL" : "Mark"}</th><th>PnL</th><th class="hide-m">${S.ai ? "TP" : "Move"}</th></tr></thead><tbody>${pos.map(o => {
