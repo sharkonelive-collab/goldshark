@@ -5387,7 +5387,7 @@ function aiPosHtml(list){
 function aiTradeText(t){
   if(!t)return "ยังไม่มีรอบที่ AI ตัดสินใจเรื่องออเดอร์";
   const when=t.at?" · "+new Date(t.at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"}):"";
-  if(t.action==="opened")return `รอบล่าสุด: เปิด ${t.side} ${typeof t.lot==="number"?t.lot.toFixed(2):"–"} lot ที่ ${typeof t.price==="number"?t.price.toFixed(2):"–"} · SL ${typeof t.sl==="number"?t.sl.toFixed(2):"–"} · TP ${typeof t.tp==="number"?t.tp.toFixed(2):"–"}${typeof t.rr==="number"?" · R:R 1:"+t.rr.toFixed(1):""}${typeof t.tp1==="number"?" · เป้าแรก "+t.tp1.toFixed(2)+" (ปิดครึ่ง)":""}${when}`;
+  if(t.action==="opened")return `รอบล่าสุด: เปิด ${t.side} ${typeof t.lot==="number"?t.lot.toFixed(2):"–"} lot ที่ ${typeof t.price==="number"?t.price.toFixed(2):"–"} · SL ${typeof t.sl==="number"?t.sl.toFixed(2):"–"} · TP ${typeof t.tp==="number"?t.tp.toFixed(2):"–"}${typeof t.rr==="number"?" · R:R 1:"+t.rr.toFixed(1):""}${typeof t.tp1==="number"?" · เป้าแรก "+t.tp1.toFixed(2)+" (ปิดครึ่ง)":""}${t.note?" · "+t.note:""}${when}`;
   if(t.action==="failed")return `รอบล่าสุด: ส่งคำสั่งไม่สำเร็จ · ${t.reason||""}${when}`;
   if(Array.isArray(t.pending)&&t.pending.length)return `รอบล่าสุด: วางคำสั่งรอ ${t.pending.length} คำสั่ง · ${t.pending.map(q=>`${q.side==="BUY"?"Buy":"Sell"} Limit ${typeof q.price==="number"?q.price.toFixed(2):"–"}${typeof q.rr==="number"?" (R:R 1:"+q.rr.toFixed(1)+")":""}`).join(" · ")}${when}`;
   return `รอบล่าสุด: ${t.note||t.reason?"":"ไม่เปิดออเดอร์"}${t.note||t.reason||""}${when}`;
