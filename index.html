@@ -7921,9 +7921,15 @@ function renderHdrPx() {
 // EA ส่ง {t,bid,ask,sp,bal,eq,pos} ทุก 2 วิ เข้า /live/<กุญแจของพอร์ต> · หน้าเว็บฟังผ่าน EventSource (ไม่ต้องโหลดไลบรารี)
 let fbES = null, fbESKey = "", fbTickAt = 0, fbLastTick = null, livePingAt = 0, fbRaf = 0, fbOpenedAt = 0;
 let fbAiStreamAt=0, fbAiPollAt=0, fbAiPoll=null;
+// นาฬิกาเครื่องผู้ดูกับ VPS ต่างกันได้เป็นนาที (เจอจริง: เครื่องผู้ดูช้ากว่า ~2 นาที → tick ทุกตัวถูกมองว่า "มาจากอนาคต" แล้วโดนทิ้ง กราฟเลยไม่ขยับ)
+// จึงไม่เทียบกับนาฬิกาเครื่องตรง ๆ : ใช้ tick ที่ใหม่ที่สุดที่เคยเห็นเป็นตัวบอกส่วนต่างนาฬิกา แล้วดูว่า tick นี้เก่ากว่านั้นเกิน 30 วินาทีหรือไม่
+let aiClockSkew=null;
 function aiTickFresh(tick){
-  const age=tick&&Date.now()/1000-Number(tick.t);
-  return !!(tick&&Number(tick.bid)>0&&Number(tick.t)>0&&age<=30&&age>=-60);
+  if(!(tick&&Number(tick.bid)>0&&Number(tick.t)>0))return false;
+  const age=Date.now()/1000-Number(tick.t);
+  if(Math.abs(age)>900)return false;                          // ต่างเกิน 15 นาที = ข้อมูลค้างจริง ไม่ใช่นาฬิกาเพี้ยน
+  if(aiClockSkew===null||age<aiClockSkew)aiClockSkew=age;
+  return age-aiClockSkew<=30;
 }
 function acceptAiTick(tick){
   if(!aiTickFresh(tick)||!dashData?.snapshot?.live)return false;
