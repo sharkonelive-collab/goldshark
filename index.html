@@ -2284,6 +2284,11 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
 .aicfg .warn-note{color:#E9C46A}
 .aicfg .sw{display:flex;align-items:center;gap:10px;font-size:13.5px}.aicfg .pnote{margin:0}
 .ptab .ai-x{margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:600;color:#E9C46A;border:1px solid rgba(233,196,106,.45)}
+.ptab .ea-kind-x{margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:600;color:#89B6ED;border:1px solid rgba(89,182,237,.45);flex-shrink:0;line-height:1.4}
+.ptab .ai-x{flex-shrink:0;line-height:1.4}
+.ov-conn .system-kind{display:inline-flex;align-items:center;flex:none;white-space:nowrap;padding:3px 8px;border-radius:999px;font-size:11px;line-height:1.4;font-weight:600;color:#89B6ED;border:1px solid rgba(89,182,237,.45);background:rgba(59,148,255,.08)}
+.ov-conn .system-kind.ai{color:#E9C46A;border-color:rgba(233,196,106,.45);background:rgba(233,196,106,.08)}
+.ov-conn .system-kind[hidden]{display:none}
 .ai-pos{display:grid;gap:6px}.ai-pos:empty{display:none}
 .ai-pos-row{display:grid;grid-template-columns:64px 70px 1fr 1fr 1fr 90px;gap:8px;align-items:center;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px;font-variant-numeric:tabular-nums}
 .ai-pos-row.h{background:none;color:var(--muted);font-size:12px;padding-bottom:0}
@@ -2702,7 +2707,7 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
   </section>
   <section class="card" id="secOverview" data-pages="port">
     <div class="card-label">สถานะ MT5</div>
-    <div class="conn ov-conn"><span class="dot" id="dDot"></span><b id="dOnline">–</b><span class="muted" id="dAcct"></span>
+    <div class="conn ov-conn"><span class="dot" id="dDot"></span><span class="system-kind" id="dSystemKind" hidden></span><b id="dOnline">–</b><span class="muted" id="dAcct"></span>
       <span class="ea-right"><span class="pill ptype" id="portBadge" hidden></span>
       <label class="sw ea-sw" title="ปิด = EA ไม่เปิดตะกร้าใหม่ Order ที่เปิดอยู่ยังดูแลจนปิด"><input type="checkbox" id="eaOn"><span class="track"></span><span id="eaOnText">EA เปิดทำงาน</span></label></span></div>
     <div class="port-warn bad" id="portWarn" hidden></div>
@@ -4061,6 +4066,13 @@ function renderHedge(S, fl) {
     </div>${h.bank > 0 ? `<div class="hb-msg">กำไรตะกร้ากู้สะสม ${fmt(h.bank)} รอนำไปปิด Order ที่ติดลบหนักสุด</div>` : ""}`;
 }
 const ordTxt = n => n + (n === 1 ? " Order" : " Orders");
+function renderPortSystemKind(L,isAI) {
+  const el=$("dSystemKind");
+  el.hidden=!L;
+  if(!L)return;
+  el.classList.toggle("ai",isAI);
+  putText(el,isAI?"AI Trading":"EA · "+EA_KIND[eaKindOf(L)].name);
+}
 function renderDash() {
   if (aiVisible()) aiLoad();
   if (curPage === "rank") rankFillTargets();
@@ -4069,8 +4081,9 @@ function renderDash() {
   renderDigitNotice();
   renderHost();
   if (dashData.pay && dashData.pay.qrMode === "image") preloadStaticQr();
-  if (!dashData.license) { renderNoLicense(); return; }
+  if (!dashData.license) { $("dSystemKind").hidden=true; renderNoLicense(); return; }
   const { license: L, snapshot: S, settings: C } = dashData;
+  renderPortSystemKind(L,!!(S&&S.ai)||aiPortOn());
   renderPlan(); renderPort(); renderEaSwitch(); pageTitle(); renderEaUpd();
   $("lCur").textContent = L.currency || "–";
   if (S && S.ai) aiDashPaint(S);
@@ -4089,7 +4102,7 @@ function renderDash() {
     renderToday(S);
     $("dFloat").innerHTML = `<span class="ov-status">EA <b>${esc(S.tradeStatus || "–")}</b></span>`;
     $("dDot").className = "dot " + (S.online ? "on" : "off");
-    $("dOnline").textContent = (S.online ? "EA ออนไลน์" : "EA ออฟไลน์") + " อัปเดต " + ago(S.time);
+    $("dOnline").textContent = (S.online ? "ออนไลน์" : "ออฟไลน์") + " อัปเดต " + ago(S.time);
     $("dAcct").textContent = [S.broker, L.account ? "บัญชี " + L.account : ""].filter(Boolean).join(" / ");
     $("bPL").textContent = signed(S.buyPL); $("bPL").className = "num " + cls(S.buyPL);
     $("sPL").textContent = signed(S.sellPL); $("sPL").className = "num " + cls(S.sellPL);
@@ -5420,7 +5433,7 @@ function aiDashPaint(S){
   $("dFloat").innerHTML=`<span class="ov-status">AI <b>${esc(aiLabelNow||"–")}</b></span>`+(a?` <span class="ov-status">สัญญาณล่าสุด <b>${esc(a.signal)}</b></span>`:"");
   $("dDot").className="dot "+(S.online?"on":"off");
   const gate=aiGateNow();
-  $("dOnline").textContent=!d.auto?"AI หยุดอยู่":gate?"AI พักเทรด: "+gate:S.online?"AI ทำงาน อัปเดต "+ago(S.time):"AI ยังไม่พร้อม";
+  $("dOnline").textContent=!d.auto?"หยุดอยู่":gate?"พักเทรด: "+gate:S.online?"ทำงาน อัปเดต "+ago(S.time):"ยังไม่พร้อม";
   if(gate&&d.auto)$("dDot").className="dot warn";
   $("dAcct").textContent=[S.server,S.account?"บัญชี "+S.account:""].filter(Boolean).join(" / ");
   ["bPL","sPL","bCount","sCount","bLots","sLots","lDD","lSpread","lTrade"].forEach(id=>$(id).textContent="–");
@@ -5990,7 +6003,7 @@ function renderPorts() {
   const add = ports.length < (dashData.maxPorts || 10) && !portArr ? `<button class="prow add ${ci.paid && !ci.free ? "over" : ""}" id="addPortBtn"><b>+ เปิดพอร์ตใหม่</b><small>${ci.paid ? (ci.free ? `ใช้แพ็กเกจเดิมได้อีก ${ci.free} พอร์ต (สูงสุด ${ci.max})` : `ครบ ${ci.max} พอร์ตแล้ว พอร์ตต่อไปต้องชำระเพิ่ม`) : `1 แพ็กเกจ ใช้ได้ ${ci.max} พอร์ต`}</small></button>` : "";
   paintDisplay($("portList"), head + ports.map(row).join("") + total + add);
   // แถบสลับพอร์ต (หน้าพอร์ต / กำไร / ตั้งค่า / แพ็กเกจ)
-  paintDisplay($("portTabs"), ports.map(p => `<button class="ptab ${p.code === cur ? "on" : ""}" data-pcode="${esc(p.code)}"><span class="dot ${p.online || aiMark[p.code] === 2 ? "on" : ""}"></span><b>${esc(p.label)}</b><small>${p.account ? esc(p.account) : (p.port === "usd" ? "USD" : p.port === "cent" ? "Cent" : "")}</small>${aiMark[p.code] ? '<span class="ai-x">AI</span>' : (eaOld(p.version, eaKindOf(p)) ? '<i class="upd-dot" title="ต้องอัปเดต EA"></i>' : "") + (p.eaOff ? '<span class="ea-x">EA ปิด</span>' : "")}</button>`).join("")
+  paintDisplay($("portTabs"), ports.map(p => `<button class="ptab ${p.code === cur ? "on" : ""}" data-pcode="${esc(p.code)}"><span class="dot ${p.online || aiMark[p.code] === 2 ? "on" : ""}"></span><b>${esc(p.label)}</b><small>${p.account ? esc(p.account) : (p.port === "usd" ? "USD" : p.port === "cent" ? "Cent" : "")}</small>${aiMark[p.code] ? '<span class="ai-x" title="AI Trading">AI</span>' : `<span class="ea-kind-x" title="${esc(EA_KIND[eaKindOf(p)].name)}">EA</span>` + (eaOld(p.version, eaKindOf(p)) ? '<i class="upd-dot" title="ต้องอัปเดต EA"></i>' : "") + (p.eaOff ? '<span class="ea-x">EA ปิด</span>' : "")}</button>`).join("")
     + (ports.length < (dashData.maxPorts || 10) ? `<button class="ptab add" data-addport="1">+ เพิ่มพอร์ต</button>` : ""));
   initPage(); pageTitle();
 }
