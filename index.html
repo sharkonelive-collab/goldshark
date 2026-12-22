@@ -2825,6 +2825,11 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
     </div>
     <p class="cfg-hint">บันทึกแล้ว AI ใช้ค่าใหม่ในรอบวิเคราะห์ถัดไป (ไม่เกิน 15 นาที) · ออเดอร์ที่เปิดอยู่แล้วไม่ถูกแก้ · เวลาทั้งหมดเป็นเวลาไทย</p>
     <div class="aicfg" id="aiCfgForm">
+      <fieldset><legend>ความเสี่ยง</legend>
+        <label class="rowl"><span>ความเสี่ยงต่อออเดอร์ (% ของ Equity · สูงสุด 2%)</span><input class="field" id="acRisk" type="number" min="0.1" max="2" step="0.1" inputmode="decimal"></label>
+        <label class="rowl"><span>เพดานขาดทุนต่อวัน (% ของ Balance ต้นวัน · สูงสุด 5%)</span><input class="field" id="acDaily" type="number" min="0.1" max="5" step="0.1" inputmode="decimal"></label>
+        <label class="rowl"><span>จำนวนออเดอร์สูงสุด (ที่ถือ + คำสั่งรอ)</span><select class="field" id="acMaxPos"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+        <p class="pnote">ตัวอย่าง: พอร์ต 1,000 USD ความเสี่ยง 1% = แพ้ 1 ออเดอร์เสียประมาณ 10 USD · ขาดทุนวันนี้ถึงเพดานต่อวันแล้ว AI หยุดเปิดใหม่</p></fieldset>
       <fieldset><legend>1 · Lot size</legend>
         <label class="rowl"><span>วิธีคิดล็อต</span><select class="field" id="acLotMode"><option value="risk">คำนวณจากความเสี่ยง % ต่อออเดอร์ (ที่ตั้งตอนเชื่อม AI)</option><option value="fixed">ล็อตคงที่</option></select></label>
         <label class="rowl" id="acLotRow"><span>ล็อตต่อออเดอร์</span><input class="field" id="acLot" type="number" min="0.01" max="100" step="0.01" inputmode="decimal"></label>
@@ -5339,17 +5344,25 @@ function aiWorking(d){const r=d&&d.result;return !!(d&&d.ok&&d.configured&&d.aut
 function aiInject(){
   if(!dashData||!dashData.license)return false;
   const S0=dashData.snapshot;
-  if(!aiPortOn()){if(S0&&S0.ai)dashData.snapshot=dashData._eaSnap||null;delete dashData._eaSnap;return false;}
+  if(!aiPortOn()){if(S0&&S0.ai)dashData.snapshot=dashData._eaSnap||null;delete dashData._eaSnap;if(dashData._eaHist){dashData.history=dashData._eaHist;delete dashData._eaHist;}return false;}
   if(S0&&!S0.ai)dashData._eaSnap=S0;
   const d=aiData,r=d.result||{},acc=r.account||{},ch=r.chart,tr=r.trade||{};
   const pos=(Array.isArray(tr.positions)?tr.positions:[]).filter(q=>q&&typeof q.open==="number"&&q.open>0)
     .map(q=>({s:q.side==="BUY"?1:-1,k:"m",p:q.open,v:+q.lot||0,pl:+q.pl||0,sl:+q.sl||0,tp:+q.tp||0}));
+  const useHist=S1=>{if(S1&&S1.eqHist){if(!dashData._eaHist)dashData._eaHist=dashData.history||[];dashData.history=S1.eqHist;}};      // กราฟพอร์ตใช้จุดของบัญชี AI
   const skey=[aiCtx.code,r.at,r.state,tr.at||0,pos.length,(tr.pending||[]).length,ch&&ch.bars?ch.bars.length:0,ch&&ch.ob?ch.ob.length:0,ch&&ch.tl?ch.tl.length:0,ch&&ch.arm?ch.arm.length:0,d.login].join("|");
-  if(aiSnap&&aiSnap._k===skey){aiSnap.online=aiWorking(d);aiSnap.tradeStatus=aiLabelNow;dashData.snapshot=aiSnap;return true;}
+  if(aiSnap&&aiSnap._k===skey){aiSnap.online=aiWorking(d);aiSnap.tradeStatus=aiLabelNow;dashData.snapshot=aiSnap;useHist(aiSnap);return true;}
   const dg=ch?Math.max(0,Math.min(5,Math.round(+ch.digits)||2)):2,sum=(sd,k)=>pos.filter(o=>o.s===sd).reduce((a,o)=>a+(k?o[k]:1),0);
   const S={ai:true,_k:skey,online:aiWorking(d),time:Math.min(Date.now(),r.at||d.updated||Date.now()),account:d.login||"",server:d.server||"",symbol:d.symbol||"XAUUSD",broker:d.server||"",digits:dg,version:"",
     balance:acc.balance,equity:acc.equity,currency:acc.currency||"",tradeStatus:aiLabelNow,spread:null,dd:0,
     buyCount:sum(1),sellCount:sum(-1),buyLots:sum(1,"v"),sellLots:sum(-1,"v"),buyPL:sum(1,"pl"),sellPL:sum(-1,"pl")};
+  const stt=r.stats;
+  if(stt&&typeof stt==="object"){
+    S.stats=true;S.hourly=typeof stt.hourly==="string"?stt.hourly:"";S.daily=typeof stt.daily==="string"?stt.daily:"";
+    const q=stt.dd||{};S.ddDay=+q.day||0;S.ddMax=+q.mx||0;S.ddMaxAmt=+q.amt||0;S.ddAll=+q.all||0;S.ddAllAmt=+q.allAmt||0;S.ddAllTime=+q.allT||0;S.ddSince=+q.since||0;
+    if(typeof acc.balance==="number"&&acc.balance>0&&typeof acc.equity==="number")S.dd=Math.max(0,(acc.balance-acc.equity)/acc.balance*100);
+    S.eqHist=(Array.isArray(stt.eq)?stt.eq:[]).filter(p=>Array.isArray(p)&&p.length>=3).map(p=>({t:p[0]*1000,b:+p[1],e:+p[2]}));
+  }
   const bars=ch&&Array.isArray(ch.bars)?ch.bars.filter(b=>Array.isArray(b)&&b.length>=5&&b.every(v=>typeof v==="number")):[];
   if(bars.length>=20){
     const off=Math.round(+ch.toff)||0,last=bars[bars.length-1][4],bid=+ch.bid>0?+ch.bid:last,ask=+ch.ask>0?+ch.ask:bid;   // เวลาโบรก → UTC (กราฟแสดงเป็นเวลาไทยเหมือนพอร์ต EA)
@@ -5363,14 +5376,16 @@ function aiInject(){
     S.live.trend=["up","down","side"].includes(ch.trend)?ch.trend:"";
     if(+ch.bid>0&&+ch.ask>0)S.spread=Math.round((ask-bid)*Math.pow(10,dg));
   }
-  aiSnap=S;dashData.snapshot=S;return true;
+  aiSnap=S;dashData.snapshot=S;useHist(S);return true;
 }
 function aiDashPaint(S){
   const d=aiData||{},r=d.result||{},a=r.analysis,has=typeof S.balance==="number"&&typeof S.equity==="number",n=S.buyCount+S.sellCount;
   $("hedgeBar").hidden=true;
-  $("dToday").textContent="–";$("dToday").className="num";$("dTodayPct").textContent="–";$("dTodayPct").className="";$("tToday").className="tile today";renderDDToday(null);renderTotal(null);
+  if(S.stats&&has){renderDDToday(S);renderTotal(S);}
+  else{$("dToday").textContent="–";$("dToday").className="num";$("dTodayPct").textContent="–";$("dTodayPct").className="";$("tToday").className="tile today";renderDDToday(null);renderTotal(null);}
   $("dBal").textContent=has?fmt(S.balance):"–";$("dEq").textContent=has?fmt(S.equity):"–";
   $("dBalCur").textContent=has?S.currency:"";$("dEqCur").textContent=has?S.currency:"";$("dBalSub").textContent="\u00a0";
+  if(S.stats&&has)renderToday(S);                              // กำไรวันนี้ + ยอดต้นวัน (จากดีลที่ AI ปิดแล้ว)
   $("dEqSub").textContent=has&&S.balance>0?`${(S.equity/S.balance*100).toFixed(2)}% ของ Balance`:"\u00a0";
   const fl=has?S.equity-S.balance:null;
   $("dFlt").textContent=fl==null?"–":signed(fl);$("dFlt").className="num"+(fl==null?"":" "+cls(fl));
@@ -5395,16 +5410,17 @@ $("aiSymbolPick").addEventListener("change",()=>{
   inp.value=other?"":sel.value;inp.hidden=!other;inp.required=other;
   if(other)inp.focus();
 });
-const AC_IDS=["acLotMode","acLot","acTargetOn","acTarget","acLossOn","acLoss","acNewsOn","acNewsBefore","acNewsAfter","acNewsMed","acTimeOn","acTimeFrom","acTimeTo","acB1a","acB1b","acB2a","acB2b","acB3a","acB3b"];
+const AC_IDS=["acRisk","acDaily","acMaxPos","acLotMode","acLot","acTargetOn","acTarget","acLossOn","acLoss","acNewsOn","acNewsBefore","acNewsAfter","acNewsMed","acTimeOn","acTimeFrom","acTimeTo","acB1a","acB1b","acB2a","acB2b","acB3a","acB3b"];
 let aiCfgSaved="",aiCfgTouched=false;
 function aiCfgRead(){
   const v=id=>$(id).value,c=id=>$(id).checked,br=[];
   [["acB1a","acB1b"],["acB2a","acB2b"],["acB3a","acB3b"]].forEach(([a,b])=>{if(v(a)&&v(b)&&v(a)!==v(b))br.push([v(a),v(b)]);});
-  return {lotMode:v("acLotMode")==="fixed"?"fixed":"risk",lot:+v("acLot")||0.01,targetOn:c("acTargetOn"),target:+v("acTarget")||0,lossOn:c("acLossOn"),loss:+v("acLoss")||0,
+  return {risk:+v("acRisk")||0,daily:+v("acDaily")||0,maxPos:+v("acMaxPos")||1,lotMode:v("acLotMode")==="fixed"?"fixed":"risk",lot:+v("acLot")||0.01,targetOn:c("acTargetOn"),target:+v("acTarget")||0,lossOn:c("acLossOn"),loss:+v("acLoss")||0,
     newsOn:c("acNewsOn"),newsBefore:+v("acNewsBefore")||0,newsAfter:+v("acNewsAfter")||0,newsMed:c("acNewsMed"),timeOn:c("acTimeOn"),timeFrom:v("acTimeFrom")||"00:00",timeTo:v("acTimeTo")||"23:59",breaks:br};
 }
-function aiCfgFill(o){
-  o=o||{};const b=o.breaks||[];
+function aiCfgFill(o,d){
+  o=o||{};const b=o.breaks||[];d=d||aiData||{};
+  $("acRisk").value=d.risk||1;$("acDaily").value=d.daily||5;$("acMaxPos").value=String(Math.max(1,Math.min(5,+d.maxPos||1)));
   $("acLotMode").value=o.lotMode==="fixed"?"fixed":"risk";$("acLot").value=o.lot||0.01;
   $("acTargetOn").checked=!!o.targetOn;$("acTarget").value=o.target||0;$("acLossOn").checked=!!o.lossOn;$("acLoss").value=o.loss||0;
   $("acNewsOn").checked=!!o.newsOn;$("acNewsBefore").value=o.newsBefore==null?30:o.newsBefore;$("acNewsAfter").value=o.newsAfter==null?30:o.newsAfter;$("acNewsMed").checked=!!o.newsMed;
@@ -5420,6 +5436,8 @@ AC_IDS.forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev,()=>
 $("aiCfgSave").addEventListener("click",async()=>{
   const c=aiContext();if(!c||!aiPortOn())return;
   const o=aiCfgRead();
+  if(!(o.risk>0&&o.risk<=2)){toast("ความเสี่ยงต่อออเดอร์ต้องมากกว่า 0 และไม่เกิน 2%");return;}
+  if(!(o.daily>=o.risk&&o.daily<=5)){toast("เพดานขาดทุนต่อวันต้องไม่น้อยกว่าความเสี่ยงต่อออเดอร์ และไม่เกิน 5%");return;}
   if(o.lotMode==="fixed"&&!(o.lot>=0.01)){toast("ล็อตต้องไม่ต่ำกว่า 0.01");return;}
   if(o.targetOn&&!(o.target>0)){toast("ใส่เป้ากำไรรายวันมากกว่า 0 หรือปิดสวิตช์");return;}
   if(o.lossOn&&!(o.loss>0)){toast("ใส่ขาดทุนสูงสุดต่อวันมากกว่า 0 หรือปิดสวิตช์");return;}
@@ -5427,8 +5445,9 @@ $("aiCfgSave").addEventListener("click",async()=>{
   const r=await api("ai_config",{token:c.owner.token,code:c.code,setOpts:o});
   aiMutating=false;
   if(!aiCurrent(c))return;
-  if(!r||!r.ok||!r.opts){toast((r&&r.error?r.error+" · ":"")+"บันทึกไม่ได้ (ต้องอัปเดตหลังบ้าน AI เป็น 1.27 ขึ้นไป)");aiCfgSync();return;}
-  aiData=r;aiAt=Date.now();aiCfgFill(r.opts);aiPaint();toast("บันทึกการตั้งค่า AI แล้ว · มีผลในรอบวิเคราะห์ถัดไป");
+  if(!r||!r.ok||!r.opts){toast((r&&r.error?r.error:"บันทึกไม่ได้ (ต้องอัปเดตหลังบ้าน AI เป็น 1.27 ขึ้นไป)"));aiCfgSync();return;}
+  if(Math.abs((+r.risk||0)-o.risk)>0.001||(+r.maxPos||0)!==o.maxPos)toast("ค่าอื่นบันทึกแล้ว แต่ความเสี่ยงยังไม่เปลี่ยน (ต้องอัปเดตหลังบ้าน AI เป็น 1.29)");
+  aiData=r;aiAt=Date.now();aiCfgFill(r.opts,r);aiPaint();toast("บันทึกการตั้งค่า AI แล้ว · มีผลในรอบวิเคราะห์ถัดไป");
 });
 function aiClearSecrets(){$("aiKey").value="";$("aiPassword").value="";}
 function aiContext(){
@@ -5442,7 +5461,7 @@ function aiPaint(){
   const d=aiData,r=d&&d.result,a=r&&r.analysis,acc=r&&r.account,learn=r&&r.learning;
   const label=!API_URL?"โหมดตัวอย่าง · ไม่ส่งข้อมูล":!d?(aiFlight?"กำลังโหลดสถานะ…":"เลือกพอร์ตแล้วเชื่อมต่อ"):!d.ok?(d.busy?"หลังบ้านไม่ว่าง":"หลังบ้าน AI ยังไม่พร้อม"):!d.configured?"ยังไม่ได้เชื่อมต่อ":d.busy?"Agent กำลังวิเคราะห์":d.queued?"รอ Agent รับงาน":!d.agentOnline?"Agent AI ยังไม่ออนไลน์":(r?aiLabels[r.state]||"รอผลวิเคราะห์":"รอผลจาก Agent");
   $("aiConnection").textContent=label;$("aiSetupState").textContent=label;aiLabelNow=label;
-  if(d&&d.ok&&d.configured&&!aiCfgTouched){const k=JSON.stringify(d.opts||{});if(k!==aiPaint.optsKey){aiPaint.optsKey=k;aiCfgFill(d.opts);}else aiCfgSync();}
+  if(d&&d.ok&&d.configured&&!aiCfgTouched){const k=JSON.stringify([d.opts||{},d.risk,d.daily,d.maxPos]);if(k!==aiPaint.optsKey){aiPaint.optsKey=k;aiCfgFill(d.opts,d);}else aiCfgSync();}
   const metric=(id,value,suffix="")=>{$(id).textContent=typeof value==="number"&&Number.isFinite(value)?fmt(value)+suffix:"—";};
   const cur=acc&&acc.currency?" "+acc.currency:"";
   metric("aiBalance",acc&&acc.balance,cur);metric("aiEquity",acc&&acc.equity,cur);metric("aiOpen",acc&&acc.open);
