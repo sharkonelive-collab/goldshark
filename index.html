@@ -90,6 +90,7 @@ label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
 .status{display:flex;align-items:center;gap:8px;justify-content:flex-end;font-size:14px}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
 .dot.on{background:var(--green);box-shadow:0 0 0 4px rgba(63,182,139,.18)}
+.dot.warn{background:#E9C46A;box-shadow:0 0 0 4px rgba(233,196,106,.18)}
 .dot.off{background:var(--red)}
 
 .chart-box{background:var(--deep);border:1px solid var(--line);border-radius:var(--r);padding:14px 14px 8px}
@@ -2280,6 +2281,7 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
 .aicfg fieldset{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0;display:grid;gap:10px;align-content:start;min-width:0}
 .aicfg legend{padding:0 8px;font-weight:600;font-size:14px}
 .aicfg .rowl{display:grid;gap:6px;font-size:13px;color:var(--muted)}.aicfg .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.aicfg .warn-note{color:#E9C46A}
 .aicfg .sw{display:flex;align-items:center;gap:10px;font-size:13.5px}.aicfg .pnote{margin:0}
 .ptab .ai-x{margin-left:6px;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:600;color:#E9C46A;border:1px solid rgba(233,196,106,.45)}
 .ai-pos{display:grid;gap:6px}.ai-pos:empty{display:none}
@@ -2826,8 +2828,10 @@ body:not([data-adm-role="owner"]) #dlgDelete{display:none!important}
     <p class="cfg-hint">บันทึกแล้ว AI ใช้ค่าใหม่ในรอบวิเคราะห์ถัดไป (ไม่เกิน 15 นาที) · ออเดอร์ที่เปิดอยู่แล้วไม่ถูกแก้ · เวลาทั้งหมดเป็นเวลาไทย</p>
     <div class="aicfg" id="aiCfgForm">
       <fieldset><legend>ความเสี่ยง</legend>
-        <label class="rowl"><span>ความเสี่ยงต่อออเดอร์ (% ของ Equity · สูงสุด 2%)</span><input class="field" id="acRisk" type="number" min="0.1" max="2" step="0.1" inputmode="decimal"></label>
-        <label class="rowl"><span>เพดานขาดทุนต่อวัน (% ของ Balance ต้นวัน · สูงสุด 5%)</span><input class="field" id="acDaily" type="number" min="0.1" max="5" step="0.1" inputmode="decimal"></label>
+        <label class="sw"><input type="checkbox" id="acRiskOn"><span class="track"></span><span>จำกัดความเสี่ยงเป็น % (ต่อออเดอร์และต่อวัน)</span></label>
+        <p class="pnote warn-note" id="acRiskOffNote" hidden>ปิดอยู่: AI ใช้ล็อตคงที่ที่ตั้งในข้อ 1 ทุกออเดอร์ ไม่มีเพดาน % ต่อออเดอร์และต่อวัน ขาดทุนต่อไม้ขึ้นกับระยะ SL แนะนำให้เปิด "กำหนดขาดทุน" ในข้อ 3 ไว้แทน</p>
+        <label class="rowl" data-risk><span>ความเสี่ยงต่อออเดอร์ (% ของ Equity · สูงสุด 2%)</span><input class="field" id="acRisk" type="number" min="0.1" max="2" step="0.1" inputmode="decimal"></label>
+        <label class="rowl" data-risk><span>เพดานขาดทุนต่อวัน (% ของ Balance ต้นวัน · สูงสุด 5%)</span><input class="field" id="acDaily" type="number" min="0.1" max="5" step="0.1" inputmode="decimal"></label>
         <label class="rowl"><span>จำนวนออเดอร์สูงสุด (ที่ถือ + คำสั่งรอ)</span><select class="field" id="acMaxPos"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
         <p class="pnote">ตัวอย่าง: พอร์ต 1,000 USD ความเสี่ยง 1% = แพ้ 1 ออเดอร์เสียประมาณ 10 USD · ขาดทุนวันนี้ถึงเพดานต่อวันแล้ว AI หยุดเปิดใหม่</p></fieldset>
       <fieldset><legend>1 · Lot size</legend>
@@ -5021,7 +5025,10 @@ $("cfgSave").addEventListener("click", async () => {
 
 /* ============ ข่าว ============ */
 function renderNews() {
-  const s = cfgSaved(), now = Date.now();
+  const aiO = aiPortOn() && aiData.opts ? aiData.opts : null;      // พอร์ต AI: ใช้ค่าหลบข่าวจากหน้าตั้งค่า AI
+  const s = aiO ? { newsOn: !!aiO.newsOn, newsBefore: +aiO.newsBefore || 0, newsAfter: +aiO.newsAfter || 0, newsLevel: aiO.newsMed ? 1 : 0 } : cfgSaved(), now = Date.now();
+  const nl = document.querySelector("#secNews .card-label"), nlT = aiO ? "ข่าว USD ที่ AI จะหลบ" : "ข่าว USD ที่ EA จะหลบ";
+  if (nl && nl.textContent !== nlT) nl.textContent = nlT;
   const on = !!s.newsOn;
   $("newsState").textContent = on ? "หลบข่าว: เปิด" : "หลบข่าว: ปิด";
   $("newsState").className = "pill " + (on ? "active" : "expired");
@@ -5378,6 +5385,18 @@ function aiInject(){
   }
   aiSnap=S;dashData.snapshot=S;useHist(S);return true;
 }
+// เหตุผลที่ AI พักเทรดตอนนี้: จากผลรอบล่าสุดของ Agent และคำนวณเองจากค่าตั้ง (เวลา · ช่วงพัก · ข่าว) ให้ขึ้นทันทีไม่ต้องรอรอบ
+function aiGateNow(){
+  const d=aiData;if(!d||!d.ok||!d.configured)return "";
+  const o=d.opts||{},now=Date.now(),th=new Date(now+7*3600000),cur=th.getUTCHours()*60+th.getUTCMinutes();
+  const hm=v=>+String(v).slice(0,2)*60+ +String(v).slice(3,5),inside=(a,b)=>a<b?(cur>=a&&cur<b):(cur>=a||cur<b);
+  if(o.timeOn&&!inside(hm(o.timeFrom||"00:00"),hm(o.timeTo||"23:59")+1))return `นอกเวลาเทรด (${o.timeFrom}–${o.timeTo} น.)`;
+  for(const b of (o.breaks||[]))if(inside(hm(b[0]),hm(b[1])))return `ช่วงพัก ${b[0]}–${b[1]} น.`;
+  if(o.newsOn){const n=(dashData&&dashData.news||[]).find(x=>(o.newsMed?(x.impact==="High"||x.impact==="Medium"):x.impact==="High")&&now>=x.t-(+o.newsBefore||0)*60000&&now<=x.t+(+o.newsAfter||0)*60000);
+    if(n)return "หลบข่าว "+n.title;}
+  const g=d.result&&d.result.trade&&d.result.trade.gate;
+  return g&&/เป้ากำไร|ขาดทุนวันนี้/.test(g)?g:"";              // เป้ากำไร/กำหนดขาดทุน รู้ได้จาก Agent เท่านั้น
+}
 function aiDashPaint(S){
   const d=aiData||{},r=d.result||{},a=r.analysis,has=typeof S.balance==="number"&&typeof S.equity==="number",n=S.buyCount+S.sellCount;
   $("hedgeBar").hidden=true;
@@ -5395,7 +5414,9 @@ function aiDashPaint(S){
   $("dOpenSub").textContent=n?`Buy ${S.buyCount} · Sell ${S.sellCount} · ${fmt(S.buyLots+S.sellLots)} lot`:(d.trade?"AI ยังไม่มีออเดอร์ค้าง":"โหมดวิเคราะห์อย่างเดียว");
   $("dFloat").innerHTML=`<span class="ov-status">AI <b>${esc(aiLabelNow||"–")}</b></span>`+(a?` <span class="ov-status">สัญญาณล่าสุด <b>${esc(a.signal)}</b></span>`:"");
   $("dDot").className="dot "+(S.online?"on":"off");
-  $("dOnline").textContent=!d.auto?"AI หยุดอยู่":S.online?"AI ทำงาน อัปเดต "+ago(S.time):"AI ยังไม่พร้อม";
+  const gate=aiGateNow();
+  $("dOnline").textContent=!d.auto?"AI หยุดอยู่":gate?"AI พักเทรด: "+gate:S.online?"AI ทำงาน อัปเดต "+ago(S.time):"AI ยังไม่พร้อม";
+  if(gate&&d.auto)$("dDot").className="dot warn";
   $("dAcct").textContent=[S.server,S.account?"บัญชี "+S.account:""].filter(Boolean).join(" / ");
   ["bPL","sPL","bCount","sCount","bLots","sLots","lDD","lSpread","lTrade"].forEach(id=>$(id).textContent="–");
 }
@@ -5410,17 +5431,17 @@ $("aiSymbolPick").addEventListener("change",()=>{
   inp.value=other?"":sel.value;inp.hidden=!other;inp.required=other;
   if(other)inp.focus();
 });
-const AC_IDS=["acRisk","acDaily","acMaxPos","acLotMode","acLot","acTargetOn","acTarget","acLossOn","acLoss","acNewsOn","acNewsBefore","acNewsAfter","acNewsMed","acTimeOn","acTimeFrom","acTimeTo","acB1a","acB1b","acB2a","acB2b","acB3a","acB3b"];
+const AC_IDS=["acRiskOn","acRisk","acDaily","acMaxPos","acLotMode","acLot","acTargetOn","acTarget","acLossOn","acLoss","acNewsOn","acNewsBefore","acNewsAfter","acNewsMed","acTimeOn","acTimeFrom","acTimeTo","acB1a","acB1b","acB2a","acB2b","acB3a","acB3b"];
 let aiCfgSaved="",aiCfgTouched=false;
 function aiCfgRead(){
   const v=id=>$(id).value,c=id=>$(id).checked,br=[];
   [["acB1a","acB1b"],["acB2a","acB2b"],["acB3a","acB3b"]].forEach(([a,b])=>{if(v(a)&&v(b)&&v(a)!==v(b))br.push([v(a),v(b)]);});
-  return {risk:+v("acRisk")||0,daily:+v("acDaily")||0,maxPos:+v("acMaxPos")||1,lotMode:v("acLotMode")==="fixed"?"fixed":"risk",lot:+v("acLot")||0.01,targetOn:c("acTargetOn"),target:+v("acTarget")||0,lossOn:c("acLossOn"),loss:+v("acLoss")||0,
+  return {riskOn:c("acRiskOn"),risk:+v("acRisk")||0,daily:+v("acDaily")||0,maxPos:+v("acMaxPos")||1,lotMode:v("acLotMode")==="fixed"?"fixed":"risk",lot:+v("acLot")||0.01,targetOn:c("acTargetOn"),target:+v("acTarget")||0,lossOn:c("acLossOn"),loss:+v("acLoss")||0,
     newsOn:c("acNewsOn"),newsBefore:+v("acNewsBefore")||0,newsAfter:+v("acNewsAfter")||0,newsMed:c("acNewsMed"),timeOn:c("acTimeOn"),timeFrom:v("acTimeFrom")||"00:00",timeTo:v("acTimeTo")||"23:59",breaks:br};
 }
 function aiCfgFill(o,d){
   o=o||{};const b=o.breaks||[];d=d||aiData||{};
-  $("acRisk").value=d.risk||1;$("acDaily").value=d.daily||5;$("acMaxPos").value=String(Math.max(1,Math.min(5,+d.maxPos||1)));
+  $("acRiskOn").checked=o.riskOn!==false;$("acRisk").value=d.risk||1;$("acDaily").value=d.daily||5;$("acMaxPos").value=String(Math.max(1,Math.min(5,+d.maxPos||1)));
   $("acLotMode").value=o.lotMode==="fixed"?"fixed":"risk";$("acLot").value=o.lot||0.01;
   $("acTargetOn").checked=!!o.targetOn;$("acTarget").value=o.target||0;$("acLossOn").checked=!!o.lossOn;$("acLoss").value=o.loss||0;
   $("acNewsOn").checked=!!o.newsOn;$("acNewsBefore").value=o.newsBefore==null?30:o.newsBefore;$("acNewsAfter").value=o.newsAfter==null?30:o.newsAfter;$("acNewsMed").checked=!!o.newsMed;
@@ -5429,6 +5450,10 @@ function aiCfgFill(o,d){
   aiCfgSaved=JSON.stringify(aiCfgRead());aiCfgTouched=false;aiCfgSync();
 }
 function aiCfgSync(){
+  const rOn=$("acRiskOn").checked;
+  if(!rOn&&$("acLotMode").value!=="fixed")$("acLotMode").value="fixed";            // ปิดจำกัดความเสี่ยง → ต้องใช้ล็อตคงที่
+  $("acLotMode").querySelector('option[value="risk"]').disabled=!rOn;
+  $("acRiskOffNote").hidden=rOn;document.querySelectorAll("#aiCfgForm [data-risk]").forEach(x=>x.hidden=!rOn);
   $("acLotRow").hidden=$("acLotMode").value!=="fixed";
   $("aiCfgSave").disabled=!!aiMutating||JSON.stringify(aiCfgRead())===aiCfgSaved;
 }
@@ -5436,8 +5461,10 @@ AC_IDS.forEach(id=>["input","change"].forEach(ev=>$(id).addEventListener(ev,()=>
 $("aiCfgSave").addEventListener("click",async()=>{
   const c=aiContext();if(!c||!aiPortOn())return;
   const o=aiCfgRead();
-  if(!(o.risk>0&&o.risk<=2)){toast("ความเสี่ยงต่อออเดอร์ต้องมากกว่า 0 และไม่เกิน 2%");return;}
-  if(!(o.daily>=o.risk&&o.daily<=5)){toast("เพดานขาดทุนต่อวันต้องไม่น้อยกว่าความเสี่ยงต่อออเดอร์ และไม่เกิน 5%");return;}
+  if(o.riskOn&&!(o.risk>0&&o.risk<=2)){toast("ความเสี่ยงต่อออเดอร์ต้องมากกว่า 0 และไม่เกิน 2%");return;}
+  if(o.riskOn&&!(o.daily>=o.risk&&o.daily<=5)){toast("เพดานขาดทุนต่อวันต้องไม่น้อยกว่าความเสี่ยงต่อออเดอร์ และไม่เกิน 5%");return;}
+  if(!o.riskOn){const d0=aiData||{};o.risk=d0.risk||1;o.daily=d0.daily||5;                 // ปิดอยู่ → เก็บค่า % เดิมไว้ ไม่แก้
+    if(!confirm("ปิดการจำกัดความเสี่ยง?\n\n• AI จะใช้ล็อตคงที่ "+o.lot.toFixed(2)+" ทุกออเดอร์\n• ไม่มีเพดาน % ต่อออเดอร์และต่อวัน\n• ขาดทุนต่อไม้ขึ้นกับระยะ SL ของแต่ละโซน"))return;}
   if(o.lotMode==="fixed"&&!(o.lot>=0.01)){toast("ล็อตต้องไม่ต่ำกว่า 0.01");return;}
   if(o.targetOn&&!(o.target>0)){toast("ใส่เป้ากำไรรายวันมากกว่า 0 หรือปิดสวิตช์");return;}
   if(o.lossOn&&!(o.loss>0)){toast("ใส่ขาดทุนสูงสุดต่อวันมากกว่า 0 หรือปิดสวิตช์");return;}
@@ -5446,7 +5473,8 @@ $("aiCfgSave").addEventListener("click",async()=>{
   aiMutating=false;
   if(!aiCurrent(c))return;
   if(!r||!r.ok||!r.opts){toast((r&&r.error?r.error:"บันทึกไม่ได้ (ต้องอัปเดตหลังบ้าน AI เป็น 1.27 ขึ้นไป)"));aiCfgSync();return;}
-  if(Math.abs((+r.risk||0)-o.risk)>0.001||(+r.maxPos||0)!==o.maxPos)toast("ค่าอื่นบันทึกแล้ว แต่ความเสี่ยงยังไม่เปลี่ยน (ต้องอัปเดตหลังบ้าน AI เป็น 1.29)");
+  if(r.opts.riskOn===undefined&&!o.riskOn)toast("ค่าอื่นบันทึกแล้ว แต่สวิตช์ปิดความเสี่ยงยังไม่ทำงาน (ต้องอัปเดตหลังบ้าน AI เป็น 1.31 และ Agent 1.30.0)");
+  else if(Math.abs((+r.risk||0)-o.risk)>0.001||(+r.maxPos||0)!==o.maxPos)toast("ค่าอื่นบันทึกแล้ว แต่ความเสี่ยงยังไม่เปลี่ยน (ต้องอัปเดตหลังบ้าน AI เป็น 1.29)");
   aiData=r;aiAt=Date.now();aiCfgFill(r.opts,r);aiPaint();toast("บันทึกการตั้งค่า AI แล้ว · มีผลในรอบวิเคราะห์ถัดไป");
 });
 function aiClearSecrets(){$("aiKey").value="";$("aiPassword").value="";}
@@ -5495,7 +5523,7 @@ function aiPaint(){
     const mk=d.configured?(aiWorking(d)?2:1):0;
     if((aiMark[aiCtx.code]||0)!==mk){if(mk)aiMark[aiCtx.code]=mk;else delete aiMark[aiCtx.code];store.set("gs_ai_ports",JSON.stringify(aiMark));try{if(dashData&&dashData.ports)renderPorts();}catch(e){}}
   }
-  const dsig=aiPortOn()?[d.auto,d.trade,d.agentOnline,d.busy,d.queued,label,r&&r.at,r&&r.state].join("|"):"off";
+  const dsig=aiPortOn()?[d.auto,d.trade,d.agentOnline,d.busy,d.queued,label,r&&r.at,r&&r.state,JSON.stringify(d.opts||{}),aiGateNow()].join("|"):"off";
   if(dsig!==aiDashSig){aiDashSig=dsig;try{if(dashData&&dashData.license&&document.body.dataset.view==="dashView")renderDash();}catch(e){}}
   const aiOn=!!(d&&d.ok&&d.configured);   // พอร์ตนี้เชื่อม AI Trading อยู่ → ปุ่ม AI Trading ในกล่องเลือก EA มีแสงรอบปุ่ม
   $("aiSetupOpen").classList.toggle("on",aiOn);$("aiSetupOpen").setAttribute("aria-pressed",String(aiOn));
@@ -7837,8 +7865,9 @@ function renderEaBadge() {
       wait = inZ ? `ราคาอยู่ในโซน ${inZ[2] > 0 ? "Buy" : "Sell"} ${inZ[0].toFixed(dg)}–${inZ[1].toFixed(dg)} · รอแท่ง M15 ปิดให้ AI ตัดสิน`
         : [dn ? `รอ Buy ${dn[1].toFixed(dg)} (อีก ${(bid - dn[1]).toFixed(2)})` : "", up ? `รอ Sell ${up[0].toFixed(dg)} (อีก ${(up[0] - bid).toFixed(2)})` : ""].filter(Boolean).join(" · ");
     }
-    const txt = !d.auto ? "หยุดอยู่" : S.online ? (wait || (a ? "สัญญาณ " + a.signal : "รอผลวิเคราะห์")) : (aiLabelNow || "ยังไม่พร้อม");
-    el.className = "ea-badge " + (!d.auto ? "warn" : S.online ? "ok" : "bad");
+    const gate = aiGateNow();
+    const txt = !d.auto ? "หยุดอยู่" : gate ? "พักเทรด · " + gate : S.online ? (wait || (a ? "สัญญาณ " + a.signal : "รอผลวิเคราะห์")) : (aiLabelNow || "ยังไม่พร้อม");
+    el.className = "ea-badge " + (!d.auto || gate ? "warn" : S.online ? "ok" : "bad");
     $("eaBadgeT").textContent = txt;
     if (vb) { vb.textContent = "AI Trading"; vb.classList.remove("old"); }
     el.title = "สถานะ AI Trading: " + txt;
