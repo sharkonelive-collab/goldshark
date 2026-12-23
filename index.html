@@ -8049,7 +8049,7 @@ function renderEaBadge() {
       const inZ = ob.find(z => bid >= z[0] && bid <= z[1]);
       const use = ob.some(z => z[4]) ? ob.filter(z => z[4]) : ob;      // มีโซนที่อนุมัติแล้ว → บอกเฉพาะโซนที่จะเข้าจริง
       const dn = use.filter(z => z[2] > 0 && z[1] < bid).sort((x, y) => y[1] - x[1])[0], up = use.filter(z => z[2] < 0 && z[0] > bid).sort((x, y) => x[0] - y[0])[0];
-      wait = inZ ? `ราคาอยู่ในโซน ${inZ[2] > 0 ? "Buy" : "Sell"} ${inZ[0].toFixed(dg)}–${inZ[1].toFixed(dg)} · รอแท่ง M15 ปิดให้ AI ตัดสิน`
+      wait = inZ ? `ราคาอยู่ในโซน ${inZ[2] > 0 ? "Buy" : "Sell"} ${inZ[0].toFixed(dg)}–${inZ[1].toFixed(dg)} · รอแท่ง M5 กลับตัวแล้วเข้าออเดอร์`
         : [dn ? `รอ Buy ${dn[1].toFixed(dg)} (อีก ${(bid - dn[1]).toFixed(2)})` : "", up ? `รอ Sell ${up[0].toFixed(dg)} (อีก ${(up[0] - bid).toFixed(2)})` : ""].filter(Boolean).join(" · ");
     }
     const gate = aiGateNow();
