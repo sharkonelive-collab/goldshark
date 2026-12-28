@@ -6,7 +6,6 @@ const DEFAULT_GAS_URL =
 
 // คำสั่งที่ลองซ้ำได้ปลอดภัย (อ่านข้อมูล) — คำสั่งที่บันทึกข้อมูลจะไม่ลองซ้ำ กันข้อมูลซ้ำ
 // EA (hb) ไม่ลองซ้ำที่นี่ เพราะ EA ส่งใหม่เองทุกนาที และรอคำตอบได้จำกัด
-const AI_ACTIONS = new Set(["ai_status", "ai_config", "ai_request", "ai_agent_register", "ai_agent_jobs", "ai_agent_report"]);
 const SAFE_RETRY = new Set(["me", "admin_login", "admin_list", "admin_payments", "admin_slip",
   "admin_config", "admin_breaking", "pay_qr"]);
 
@@ -18,7 +17,7 @@ function reasonFromHtml(html) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 module.exports = async (req, res) => {
-  let target = process.env.GAS_URL || DEFAULT_GAS_URL;
+  const target = process.env.GAS_URL || DEFAULT_GAS_URL;
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
 
@@ -33,19 +32,8 @@ module.exports = async (req, res) => {
   }
   let action = "";
   try { action = isPost ? (JSON.parse(body || "{}").action || "") : (new URLSearchParams(qs.slice(1)).get("action") || ""); } catch (e) {}
-  // Fail closed: AI requests must never reach the legacy GAS / EA heartbeat backend.
-  if (action === "ai_bridge") return res.status(403).send(JSON.stringify({ok:false,error:"Internal bridge only"}));
-  const isAI = AI_ACTIONS.has(action);
-  if (String(action).startsWith("ai_") && !isAI) return res.status(400).send(JSON.stringify({ok:false,error:"Unknown AI action"}));
-  if (isAI) {
-    if (!isPost) return res.status(405).send(JSON.stringify({ok:false,error:"AI requires POST"}));
-    const ai = String(process.env.AI_GAS_URL || "").trim();
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(ai) || ai === String(target).trim()) {
-      return res.status(503).send(JSON.stringify({ok:false,error:"หลังบ้าน AI แยกยังไม่ได้ตั้งค่า",busy:true}));
-    }
-    target = ai;
-  }
-  const upstreamQuery = isAI ? "" : qs;
+  // ระบบ AI Trading ถูกถอดออกแล้ว · ตอบปฏิเสธคำสั่งเก่าที่นี่ ไม่ส่งต่อไปหลังบ้านของ EA
+  if (String(action).startsWith("ai_")) return res.status(410).send(JSON.stringify({ ok: false, error: "AI Trading was removed" }));
   const tries = SAFE_RETRY.has(action) ? 3 : 1;
   const started = Date.now();
 
@@ -56,8 +44,8 @@ module.exports = async (req, res) => {
     const timer = setTimeout(() => ctrl.abort(), Math.max(5000, 55000 - (Date.now() - started)));
     try {
       const upstream = isPost
-        ? await fetch(target + upstreamQuery, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, redirect: "follow", signal: ctrl.signal })
-        : await fetch(target + upstreamQuery, { redirect: "follow", signal: ctrl.signal });
+        ? await fetch(target + qs, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, redirect: "follow", signal: ctrl.signal })
+        : await fetch(target + qs, { redirect: "follow", signal: ctrl.signal });
       const text = await upstream.text();
       try {
         const j = JSON.parse(text);
