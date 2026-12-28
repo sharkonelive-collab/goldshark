@@ -7398,7 +7398,7 @@ function pauseLivePaint() {
 }
 if (window.IntersectionObserver) {
   const chartVisibility = new IntersectionObserver(entries => {
-    const visible = entries[0].isIntersecting;
+    const visible = entries[entries.length - 1].isIntersecting;   // ใช้สถานะล่าสุด (เดิมใช้ตัวแรก = ตัวเก่า → เครื่องงานแน่นแล้วกราฟค้างว่าง)
     if (visible === liveInView) return;
     liveInView = visible;
     if (!visible) pauseLivePaint();
@@ -7494,14 +7494,29 @@ function liveTween(prev, tb, dg) {
 function loadLWC() {
   if (window.LightweightCharts) return Promise.resolve();
   if (lwcP) return lwcP;
-  lwcP = new Promise((ok, no) => {
-    const sc = document.createElement("script");
-    sc.src = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js";
-    sc.onload = ok; sc.onerror = () => { lwcP = null; no(); };
+  // ไฟล์กราฟอยู่บนเว็บเราเอง · โหลดไม่ได้หรือค้างเกิน 8 วินาที → ลองจาก CDN สำรอง · พลาดทั้งคู่ → ตัวเฝ้ากราฟลองใหม่ให้เอง
+  const one = src => new Promise((ok, no) => {
+    const sc = document.createElement("script"), t = setTimeout(no, 8000);
+    sc.src = src;
+    sc.onload = () => { clearTimeout(t); window.LightweightCharts ? ok() : no(); };
+    sc.onerror = () => { clearTimeout(t); no(); };
     document.head.appendChild(sc);
   });
+  lwcP = one("lightweight-charts.js")
+    .catch(() => one("https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"))
+    .catch(e => { lwcP = null; if (!window.LightweightCharts) throw e; });
   return lwcP;
 }
+// ตัวเฝ้ากราฟ: การ์ดกราฟอยู่บนจอแต่ยังไม่มีกราฟ → วาดให้เอง ไม่ต้องกดรีเฟรช
+setInterval(() => {
+  if (!session || !currentLivePage() || document.body.dataset.view !== "dashView" || $("secLive").hidden) return;
+  const box = $("liveChart"), r = box.getBoundingClientRect();
+  if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return;
+  const cv = box.querySelector("canvas");
+  if (liveInView && liveC && !liveNeedsFull && cv && cv.width) return;
+  liveInView = true;
+  Promise.resolve(renderLive()).catch(() => {});
+}, 3000);
 document.querySelectorAll("#secLive .seg button").forEach(b => b.addEventListener("click", () => {
   liveTF = +b.dataset.ltf; liveSig = "";
   document.querySelectorAll("#secLive .seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -7617,7 +7632,7 @@ async function renderLive() {
   const tfE = L.m15 ? Math.max(15, liveTF) : liveTF;           // Agent รุ่นเก่าส่งแค่แท่ง M15 → ไม่มี M5
   document.querySelectorAll("#secLive .seg button").forEach(x => { const on = String(+x.dataset.ltf === tfE); if (x.getAttribute("aria-pressed") !== on) x.setAttribute("aria-pressed", on); });
   if (!canPaintLive()) { pauseLivePaint(); return; }
-  try { await loadLWC(); } catch (e) { if (owner === session && code === session.port && canPaintLive()) { empty.hidden = false; empty.textContent = "โหลดกราฟไม่ได้ ลองรีเฟรชอีกครั้ง"; } return; }
+  try { await loadLWC(); } catch (e) { if (owner === session && code === session.port && canPaintLive()) { empty.hidden = false; empty.textContent = "โหลดกราฟไม่ได้ กำลังลองใหม่ให้อัตโนมัติ"; } return; }
   if (owner !== session || code !== session.port || !canPaintLive() || dashData.snapshot !== S || S.live !== L) return;
   empty.hidden = true;
   const dg = L.digits || 2, box = $("liveChart");
